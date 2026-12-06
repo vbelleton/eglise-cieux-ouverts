@@ -240,6 +240,11 @@
           <a v-if="eventModal.event.lien" :href="eventModal.event.lien" target="_blank" rel="noopener" class="btn-event">En savoir plus</a>
           <a v-if="eventModal.event.billetterie" :href="eventModal.event.billetterie" target="_blank" rel="noopener" class="btn-event btn-event-outline">🎟️ Billetterie</a>
         </div>
+        <div class="event-modal-partage">
+          <button type="button" class="btn-event btn-event-outline" data-testid="copier-evenement" @click="copierEvenement">📋 Copier</button>
+          <button type="button" class="btn-event btn-event-outline" data-testid="ajouter-agenda" @click="ajouterALAgenda">📆 Ajouter à mon agenda</button>
+          <p class="event-modal-partage-msg" role="status" aria-live="polite">{{ messagePartage }}</p>
+        </div>
         <!-- Présence : visible uniquement pour un membre connecté participant à cet événement -->
         <div v-if="memberLoggedIn && isMine(eventModal.event)" class="event-attendance">
           <p class="attendance-label">Ta présence :</p>
@@ -316,6 +321,7 @@ import ImageAgenda from '~/components/ImageAgenda.vue'
 import { modelePourImage } from '~/utils/posterTemplates.js'
 import { sanitizeHtml as sanitizeHtmlXss } from '~/utils/sanitize'
 import { estTermine, libelleRecurrence, regrouperCartes } from '~/utils/churchEvents.js'
+import { texteEvenement, fichierIcs, nomFichierIcs } from '~/utils/partagerEvenement.js'
 
 
 usePageSeo({
@@ -444,7 +450,57 @@ function openEventModal(evtObj, imageIndex = 0, dates = []) {
 function openCarte(carte, imageIndex = 0) {
   openEventModal({ ...carte.evt, titre: carte.titre }, imageIndex, carte.dates)
 }
+// Partage : tout se fait dans le navigateur (aucun appel au serveur).
+const messagePartage = ref('')
+let minuteurPartage = null
+function annoncerPartage(msg) {
+  messagePartage.value = msg
+  clearTimeout(minuteurPartage)
+  minuteurPartage = setTimeout(() => { messagePartage.value = '' }, 4000)
+}
+onUnmounted(() => clearTimeout(minuteurPartage))
+
+async function copierEvenement() {
+  const evt = eventModal.value.event
+  if (!evt) return
+  const texte = texteEvenement(evt, { dates: eventModal.value.dates, rythme: libelleRecurrence(evt) || '' })
+  try {
+    await navigator.clipboard.writeText(texte)
+    annoncerPartage('Copié ! Collez-le dans votre message.')
+    return
+  } catch (e) { /* repli ci-dessous (http, ancien navigateur, permission refusée) */ }
+  try {
+    const zone = document.createElement('textarea')
+    zone.value = texte
+    zone.setAttribute('readonly', '')
+    zone.style.cssText = 'position:fixed;top:0;left:0;opacity:0'
+    document.body.appendChild(zone)
+    zone.select()
+    const ok = document.execCommand('copy')
+    document.body.removeChild(zone)
+    annoncerPartage(ok ? 'Copié ! Collez-le dans votre message.' : 'La copie n\'a pas fonctionné.')
+  } catch (e) {
+    annoncerPartage('La copie n\'a pas fonctionné.')
+  }
+}
+
+function ajouterALAgenda() {
+  const evt = eventModal.value.event
+  if (!evt) return
+  const contenu = fichierIcs(evt, eventModal.value.dates)
+  const url = URL.createObjectURL(new Blob([contenu], { type: 'text/calendar;charset=utf-8' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = nomFichierIcs(evt.titre)
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  setTimeout(() => URL.revokeObjectURL(url), 10000)
+  annoncerPartage('Fichier prêt : ouvrez-le pour l\'ajouter à votre agenda.')
+}
+
 function closeEventModal() {
+  messagePartage.value = ''
   eventModal.value.open = false
   eventModal.value.event = null
   eventModal.value.imageIndex = 0
@@ -776,6 +832,10 @@ function formatDayModalDate(date) {
 .btn-event:hover { background: #1d4ed8; }
 .btn-event-outline { background: transparent; border: 2px solid #2563eb; color: #2563eb; }
 .btn-event-outline:hover { background: #2563eb; color: white; }
+.event-modal-partage { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 14px; }
+.event-modal-partage .btn-event { cursor: pointer; font-family: inherit; min-height: 44px; }
+.event-modal-partage-msg { flex-basis: 100%; margin: 0; min-height: 1.3em; text-align: center; font-size: 0.85em; color: #047857; }
+@media (max-width: 600px) { .event-modal-partage .btn-event { flex: 1 1 100%; } }
 
 /* Ordre du jour */
 .agenda-list { display: flex; flex-direction: column; gap: 32px; }

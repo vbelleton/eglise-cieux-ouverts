@@ -104,3 +104,88 @@ test('l\'affiche suit la fiche : changer l\'heure change le texte écrit', async
   await expect(apercu).toHaveAttribute('src', /^blob:/)
   expect(await empreinte(page, (await apercu.getAttribute('src'))!)).not.toBe(empreinteAvant)
 })
+
+// Affiche libre : n'importe quelle image, zones placées dans l'admin,
+// rangées dans le fragment de l'adresse (aucun appel serveur en plus).
+const IMAGE_LIBRE = '/images/activites-celebration.jpg'
+const REVEILLON = {
+  id: 38, title: 'Réveillon du Nouvel An 🥂', start_date: '2026-12-31', start_time: '19:00',
+  repeat_period: null, status: 'active', color: '', image_url: IMAGE_LIBRE, exceptions: [],
+}
+
+test('admin : zones placées à la main sur une image téléversée, rangées dans son adresse', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-06T10:00:00+01:00'))
+  let envoye: any = null
+  await page.route('**/api/church-events**', async (route) => {
+    const req = route.request()
+    if (req.method() === 'PUT') { envoye = req.postDataJSON(); return route.fulfill({ json: { ok: true } }) }
+    return route.fulfill({ json: [REVEILLON] })
+  })
+  await loginAsAdmin(page)
+  await page.locator('button[title="Gérer les événements"]').click()
+  await page.locator('.event-row', { hasText: 'Réveillon' }).click()
+  await page.getByTestId('event-affiche-auto').click()
+  // Pas de modèle pour ce titre et une image téléversée : « Mon image » d'office.
+  await expect(page.getByTestId('affiche-auto-modele')).toHaveValue('libre')
+  await expect(page.getByTestId('affiche-auto-utiliser')).toBeDisabled()
+  await page.getByTestId('affiche-zone-ajout-heure').click()
+  const zone = page.getByTestId('affiche-zone-heure')
+  await expect(zone).toBeVisible()
+  // Glisser la zone vers le bas à droite.
+  const avant = (await zone.boundingBox())!
+  await page.mouse.move(avant.x + avant.width / 2, avant.y + avant.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(avant.x + avant.width / 2 + 80, avant.y + avant.height / 2 + 60, { steps: 5 })
+  await page.mouse.up()
+  const apres = (await zone.boundingBox())!
+  expect(apres.x).toBeGreaterThan(avant.x + 40)
+  expect(apres.y).toBeGreaterThan(avant.y + 30)
+  await page.getByTestId('affiche-zone-masque').selectOption('auto')
+  // Incliner : la poignée ⟳ tirée à droite du centre penche le texte de 90°…
+  const centre = (await zone.boundingBox())!
+  const poignee = (await page.getByTestId('affiche-zone-rotation-heure').boundingBox())!
+  await page.mouse.move(poignee.x + poignee.width / 2, poignee.y + poignee.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(centre.x + centre.width / 2 + 150, centre.y + centre.height / 2, { steps: 5 })
+  await page.mouse.up()
+  await expect(page.getByTestId('affiche-zone-angle')).toHaveValue('90')
+  // … et le champ en degrés règle un angle précis.
+  await page.getByTestId('affiche-zone-angle').fill('-12')
+  await expect(zone).toHaveAttribute('style', /rotate\(-12deg\)/)
+
+  await page.getByTestId('affiche-auto-utiliser').click()
+  const champ = page.locator('.event-image-controls input[type=url]')
+  await expect(champ).toHaveValue(new RegExp(`^${IMAGE_LIBRE}#affiche=`))
+  await expect(page.getByTestId('affiche-auto-active')).toBeVisible()
+  await expect(page.locator('.event-image-section img').first()).toHaveAttribute('src', /^blob:/)
+
+  await page.getByRole('button', { name: /Enregistrer/ }).click()
+  await expect.poll(() => envoye).not.toBeNull()
+  expect(envoye.image_url).toMatch(new RegExp(`^${IMAGE_LIBRE}#affiche=`))
+  const { zonesLibres } = await import('../../utils/posterTemplates.js')
+  expect(zonesLibres(envoye.image_url)![0].r).toBe(-12)
+})
+
+test('agenda : l\'affiche libre écrit l\'heure de la fiche, sans demander les zones au serveur', async ({ browser }) => {
+  const { urlAfficheLibre } = await import('../../utils/posterTemplates.js')
+  const url = urlAfficheLibre(IMAGE_LIBRE, [{ c: 'heure', x: 0.05, y: 0.8, w: 0.3, h: 0.08, f: '#000000', k: '#ffffff' }])
+  const empreintes: number[] = []
+  for (const heure of ['19:00', '18:30']) {
+    const ctx = await browser.newContext({ timezoneId: 'Europe/Paris' })
+    const page = await ctx.newPage()
+    await page.clock.setFixedTime(new Date('2026-12-06T10:00:00+01:00'))
+    const demandes: string[] = []
+    page.on('request', (r) => { if (r.url().includes('activites-celebration')) demandes.push(r.url()) })
+    await page.route('**/api/church-events*', (route) => route.fulfill({ json: [{ ...REVEILLON, start_time: heure, image_url: url }] }))
+    await page.goto('/agenda')
+    await page.getByRole('button', { name: 'Cartes', exact: true }).click()
+    const img = page.locator('.event-card', { hasText: 'Réveillon' }).locator('img').first()
+    await expect(img).toHaveAttribute('src', /^blob:/)
+    empreintes.push(await empreinte(page, (await img.getAttribute('src'))!))
+    // Le fragment reste dans le navigateur : aucune requête ne porte les zones.
+    expect(demandes.length).toBeGreaterThan(0)
+    expect(demandes.every(d => !d.includes('affiche='))).toBe(true)
+    await ctx.close()
+  }
+  expect(empreintes[0]).not.toBe(empreintes[1])
+})

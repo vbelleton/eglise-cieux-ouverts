@@ -333,6 +333,16 @@ const itemsServeur = computed(() => {
 const menuPending = computed(
     () => !adminMode.value && !menuLoaded.value && !itemsServeur.value,
 );
+// Menu ouvert avant que le vrai menu soit chargé : les liens sont encore
+// masqués (visibility: hidden), donc le focus donné à l'ouverture n'a pas pris.
+// On le donne dès qu'ils apparaissent (test CI « menu mobile au clavier »,
+// intermittent : l'ouverture arrivait avant le chargement du menu).
+watch(menuPending, async (attente) => {
+    if (attente || !menuOpen.value) return;
+    await nextTick();
+    const actif = document.activeElement;
+    if (!mobileNavEl.value?.contains(actif)) mobileNavEl.value?.querySelector("a[href]")?.focus();
+});
 // La page Événements est masquée de la nav publique quand aucun événement
 // n'est à venir — évite un lien mort vers une page vide. Toujours visible
 // en mode admin pour permettre la gestion du contenu.

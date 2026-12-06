@@ -183,9 +183,14 @@
               <div v-if="showAfficheAuto" class="event-affiche-auto" data-testid="affiche-auto-panneau">
                 <label>Modèle
                   <select v-model="modeleAfficheId" data-testid="affiche-auto-modele">
+                    <option value="libre">Mon image : placer date, heure… à la main</option>
                     <option v-for="m in MODELES_AFFICHES" :key="m.id" :value="m.id">{{ m.libelle }}</option>
                   </select>
                 </label>
+                <template v-if="modeleAfficheId === 'libre'">
+                  <p v-if="!imageDeBase" class="event-affiche-auto-aide" data-testid="affiche-libre-sans-image">Téléversez d'abord l'image de l'affiche (bouton « Téléverser » ci-dessus), de préférence sans date ni heure écrites dessus. Si elles y sont déjà, une zone peut les cacher.</p>
+                  <AfficheZonesEditor v-else :image="imageDeBase" :zones="zonesLibresEdition" :date="dateAffiche" :heure="form.start_time" :titre="form.title" :rythme="rythmeApercuLibre" :jours="joursApercuLibre" />
+                </template>
                 <label>Rythme écrit sur l'affiche
                   <input v-model="rythmeAfficheSaisi" type="text" maxlength="80" :disabled="sansRythmeAffiche" :placeholder="rythmeAffiche ? `Automatique : ${rythmeAffiche}` : 'Automatique (la fiche n\'a pas de rythme)'" data-testid="affiche-auto-rythme" />
                 </label>
@@ -198,9 +203,9 @@
                   </select>
                 </label>
                 <p class="event-affiche-auto-aide">Le titre, le rythme (« Chaque mardi »), la date et l'heure de chaque séance s'écrivent tout seuls sur l'affiche, d'après la fiche, et le diaporama de l'accueil la reprend. Rien à refaire chaque semaine ou chaque mois. Pour une affiche qui annonce deux jours alors que l'agenda a une fiche par jour : « Ce jour et le lendemain » sur la fiche du premier jour, « La veille et ce jour » sur celle du second. Le diaporama n'en montre qu'une.</p>
-                <ImageAgenda v-if="modeleAffiche" prioritaire :src="urlApercuAffiche" :date="dateAffiche" :heure="form.start_time" :titre="form.title" :rythme="rythmeAffiche" alt="Aperçu de l'affiche automatique" class="event-image-preview-auto" />
+                <ImageAgenda v-if="modeleAffiche && modeleAfficheId !== 'libre'" prioritaire :src="urlApercuAffiche" :date="dateAffiche" :heure="form.start_time" :titre="form.title" :rythme="rythmeAffiche" alt="Aperçu de l'affiche automatique" class="event-image-preview-auto" />
                 <div class="event-affiche-auto-actions">
-                  <button type="button" class="event-btn-sec" data-testid="affiche-auto-utiliser" @click="utiliserAfficheAuto">Utiliser cette affiche</button>
+                  <button type="button" class="event-btn-sec" data-testid="affiche-auto-utiliser" :disabled="modeleAfficheId === 'libre' && (!imageDeBase || !zonesLibresEdition.length)" @click="utiliserAfficheAuto">Utiliser cette affiche</button>
                   <button type="button" class="event-btn-sec" @click="showAfficheAuto = false">Annuler</button>
                 </div>
               </div>
@@ -275,7 +280,8 @@ import { ref, computed, watch, onUnmounted } from 'vue'
 import { expandRecurring, intervalleSemaines, INTERVALLE_SEMAINES_MIN, INTERVALLE_SEMAINES_MAX, isoDay, agendaDe, visibleSur, AGENDA_CIEUX_OUVERTS, AGENDA_BRAS_OUVERTS, AGENDA_LES_DEUX, SOURCE_LES_DEUX, COULEURS_EVENEMENT, couleurEvenement, libelleRecurrence } from '~/utils/churchEvents.js'
 import { uploadImage, listUploadedImages, estImageDistante, importerImageDistante } from '~/utils/imageUpload.js'
 import ImageAgenda from '~/components/ImageAgenda.vue'
-import { MODELES_AFFICHES, CHOIX_JOURS, modelePourImage, modelePourEvenement, modeleParId, reglagesAffiche, urlAffiche } from '~/utils/posterTemplates.js'
+import { MODELES_AFFICHES, CHOIX_JOURS, modelePourImage, modelePourEvenement, modeleParId, reglagesAffiche, urlAffiche, zonesLibres, urlAfficheLibre, imageSansAffiche } from '~/utils/posterTemplates.js'
+import AfficheZonesEditor from '~/components/admin/AfficheZonesEditor.vue'
 
 const props = defineProps({ open: Boolean })
 const emit = defineEmits(['close'])
@@ -535,20 +541,36 @@ const afficheAutoActive = computed(() => modelePourImage(form.value.image_url))
 const rythmeAfficheSaisi = ref('')
 const sansRythmeAffiche = ref(false)
 const joursAffiche = ref('0')
-const urlApercuAffiche = computed(() => (modeleAffiche.value
-  ? urlAffiche(modeleAffiche.value, {
-    rythme: sansRythmeAffiche.value ? '' : (rythmeAfficheSaisi.value.trim() || null),
-    jours: joursAffiche.value,
-  })
-  : ''))
+// Affiche libre (« Mon image ») : n'importe quelle image téléversée, zones
+// placées à la main, rangées après le « # » de son adresse.
+const zonesLibresEdition = ref([])
+const imageDeBase = computed(() => {
+  const u = imageSansAffiche(form.value.image_url)
+  return u && !modelePourImage(u) ? u : ''
+})
+const reglagesSaisis = () => ({
+  rythme: sansRythmeAffiche.value ? '' : (rythmeAfficheSaisi.value.trim() || null),
+  jours: joursAffiche.value,
+})
+const urlApercuAffiche = computed(() => {
+  if (modeleAfficheId.value === 'libre') return imageDeBase.value ? urlAfficheLibre(imageDeBase.value, zonesLibresEdition.value, reglagesSaisis()) : ''
+  return modeleAffiche.value ? urlAffiche(modeleAffiche.value, reglagesSaisis()) : ''
+})
 const rythmeAffiche = computed(() => libelleRecurrence({ repeat_period: form.value.repeat_period, debutSerie: form.value.start_date }) || '')
+const rythmeApercuLibre = computed(() => { const r = reglagesSaisis().rythme; return r !== null ? r : rythmeAffiche.value })
+const joursApercuLibre = computed(() => (joursAffiche.value === '0' ? [] : joursAffiche.value.split(',').map(Number)))
 const dateAffiche = computed(() => {
   const prochaine = nextOccurrences.value[0]
   return prochaine ? isoDay(prochaine) : (form.value.start_date || '')
 })
 watch(showAfficheAuto, (ouvert) => {
   if (!ouvert) return
-  modeleAfficheId.value = (afficheAutoActive.value || modelePourEvenement(form.value.title)).id
+  // Déjà réglée : son modèle. Sinon le modèle du titre s'il y en a un ; sinon
+  // l'image téléversée de la fiche, avec des zones à placer.
+  const parTitre = modelePourEvenement(form.value.title)
+  const titreReconnu = parTitre.motsCles.some(k => (form.value.title || '').toLowerCase().includes(k))
+  modeleAfficheId.value = afficheAutoActive.value?.id || (!titreReconnu && imageDeBase.value ? 'libre' : parTitre.id)
+  zonesLibresEdition.value = (zonesLibres(form.value.image_url) || []).map(z => ({ ...z }))
   // Fiche déjà en affiche automatique : on reprend ses réglages.
   const reg = afficheAutoActive.value ? reglagesAffiche(form.value.image_url) : { rythme: null, jours: [] }
   sansRythmeAffiche.value = reg.rythme === ''
@@ -556,7 +578,7 @@ watch(showAfficheAuto, (ouvert) => {
   joursAffiche.value = reg.jours.length ? reg.jours.join(',') : '0'
 })
 function utiliserAfficheAuto() {
-  if (!modeleAffiche.value) return
+  if (modeleAfficheId.value === 'libre' ? !zonesLibresEdition.value.length : !modeleAffiche.value) return
   form.value.image_url = urlApercuAffiche.value
   imageNonAllegee.value = false
   showAfficheAuto.value = false

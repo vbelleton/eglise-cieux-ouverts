@@ -141,6 +141,17 @@ test('admin : zones placées à la main sur une image téléversée, rangées da
   expect(apres.x).toBeGreaterThan(avant.x + 40)
   expect(apres.y).toBeGreaterThan(avant.y + 30)
   await page.getByTestId('affiche-zone-masque').selectOption('auto')
+  // Incliner : la poignée ⟳ tirée à droite du centre penche le texte de 90°…
+  const centre = (await zone.boundingBox())!
+  const poignee = (await page.getByTestId('affiche-zone-rotation-heure').boundingBox())!
+  await page.mouse.move(poignee.x + poignee.width / 2, poignee.y + poignee.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(centre.x + centre.width / 2 + 150, centre.y + centre.height / 2, { steps: 5 })
+  await page.mouse.up()
+  await expect(page.getByTestId('affiche-zone-angle')).toHaveValue('90')
+  // … et le champ en degrés règle un angle précis.
+  await page.getByTestId('affiche-zone-angle').fill('-12')
+  await expect(zone).toHaveAttribute('style', /rotate\(-12deg\)/)
 
   await page.getByTestId('affiche-auto-utiliser').click()
   const champ = page.locator('.event-image-controls input[type=url]')
@@ -151,6 +162,8 @@ test('admin : zones placées à la main sur une image téléversée, rangées da
   await page.getByRole('button', { name: /Enregistrer/ }).click()
   await expect.poll(() => envoye).not.toBeNull()
   expect(envoye.image_url).toMatch(new RegExp(`^${IMAGE_LIBRE}#affiche=`))
+  const { zonesLibres } = await import('../../utils/posterTemplates.js')
+  expect(zonesLibres(envoye.image_url)![0].r).toBe(-12)
 })
 
 test('agenda : l\'affiche libre écrit l\'heure de la fiche, sans demander les zones au serveur', async ({ browser }) => {

@@ -54,3 +54,12 @@ test('texte accentué dans le rythme et zones avec majuscules', () => {
   expect(reglagesAffiche(url).rythme).toBe('Chaque 1er mercredi à l\'église')
   expect(zonesLibres(url)![0].m).toBe('maj')
 })
+
+test('inclinaison : angle en degrés gardé dans l\'adresse, borné, absent quand le texte est droit', () => {
+  const url = urlAfficheLibre(IMAGE, [{ c: 'heure', x: 0.1, y: 0.1, w: 0.2, h: 0.05, r: -12.4 }, { c: 'date', x: 0.1, y: 0.3, w: 0.2, h: 0.05, r: 0 }])
+  const z = zonesLibres(url)!
+  expect(z[0].r).toBe(-12)
+  expect(z[1]).not.toHaveProperty('r')
+  expect(zoneLibreValide({ c: 'heure', r: 400 })!.r).toBe(180)
+  expect(zoneLibreValide({ c: 'heure', r: 'n\'importe quoi' })).not.toHaveProperty('r')
+})

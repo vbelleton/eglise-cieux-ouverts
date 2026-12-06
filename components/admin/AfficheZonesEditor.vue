@@ -17,7 +17,7 @@
         :key="i"
         class="affiche-zone"
         :class="{ choisie: i === selection }"
-        :style="{ left: pc(z.x), top: pc(z.y), width: pc(z.w), height: pc(z.h) }"
+        :style="{ left: pc(z.x), top: pc(z.y), width: pc(z.w), height: pc(z.h), transform: z.r ? `rotate(${z.r}deg)` : undefined }"
         :data-testid="`affiche-zone-${z.c}`"
         @pointerdown.stop.prevent="debut($event, i, 'deplacer')"
         @pointermove="bouger"
@@ -25,6 +25,16 @@
         @pointercancel="fin"
       >
         <span class="affiche-zone-nom">{{ libelle(z.c) }}</span>
+        <span
+          v-if="i === selection"
+          class="affiche-zone-rotation"
+          title="Incliner (tourner autour du centre)"
+          :data-testid="`affiche-zone-rotation-${z.c}`"
+          @pointerdown.stop.prevent="debut($event, i, 'tourner')"
+          @pointermove="bouger"
+          @pointerup="fin"
+          @pointercancel="fin"
+        >⟳</span>
         <span
           class="affiche-zone-poignee"
           title="Agrandir ou réduire"
@@ -53,6 +63,13 @@
           <option value="c">Centré</option>
           <option value="d">À droite</option>
         </select>
+      </label>
+      <label>Inclinaison ({{ zoneChoisie.r || 0 }}°)
+        <span class="affiche-zone-angle">
+          <input :value="zoneChoisie.r || 0" type="range" min="-90" max="90" step="1" @input="zoneChoisie.r = Number($event.target.value)" />
+          <input :value="zoneChoisie.r || 0" type="number" min="-180" max="180" step="1" data-testid="affiche-zone-angle" @input="angleSaisi($event.target.value)" />
+          <button type="button" class="affiche-zone-angle-zero" title="Remettre droit" @click="zoneChoisie.r = 0">0°</button>
+        </span>
       </label>
       <label>Lettres
         <select v-model="zoneChoisie.m">
@@ -115,6 +132,10 @@ function supprimer() {
   props.zones.splice(selection.value, 1)
   selection.value = -1
 }
+function angleSaisi(v) {
+  const n = Number(v)
+  if (zoneChoisie.value && Number.isFinite(n)) zoneChoisie.value.r = Math.max(-180, Math.min(180, Math.round(n)))
+}
 function changerMasque(mode) {
   const z = zoneChoisie.value
   if (!z) return
@@ -130,7 +151,7 @@ function debut(ev, i, mode) {
   const scene = ev.currentTarget.closest('.affiche-zones-scene')
   const r = scene.getBoundingClientRect()
   const z = props.zones[i]
-  geste = { mode, i, x0: ev.clientX, y0: ev.clientY, l: r.width, h: r.height, z: { ...z }, el: ev.currentTarget, id: ev.pointerId }
+  geste = { mode, i, x0: ev.clientX, y0: ev.clientY, l: r.width, h: r.height, gauche: r.left, haut: r.top, z: { ...z }, el: ev.currentTarget, id: ev.pointerId }
   try { ev.currentTarget.setPointerCapture(ev.pointerId) } catch { /* pointeur déjà relâché */ }
 }
 function bouger(ev) {
@@ -143,9 +164,24 @@ function bouger(ev) {
   if (geste.mode === 'deplacer') {
     z.x = arr(Math.min(1 - z.w, Math.max(0, geste.z.x + dx)))
     z.y = arr(Math.min(1 - z.h, Math.max(0, geste.z.y + dy)))
+  } else if (geste.mode === 'tourner') {
+    // Angle du doigt autour du centre du cadre (la poignée est au-dessus : +90°).
+    const cx = geste.gauche + (z.x + z.w / 2) * geste.l
+    const cy = geste.haut + (z.y + z.h / 2) * geste.h
+    let a = Math.round(Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180 / Math.PI + 90)
+    if (a > 180) a -= 360
+    // Aimanté sur les angles ronds (0°, ±15°, ±45°, ±90°…) à 3° près.
+    const rond = Math.round(a / 15) * 15
+    z.r = Math.abs(a - rond) <= 3 ? rond : a
   } else {
-    z.w = arr(Math.min(1 - z.x, Math.max(0.03, geste.z.w + dx)))
-    z.h = arr(Math.min(1 - z.y, Math.max(0.015, geste.z.h + dy)))
+    // Cadre incliné : le déplacement est mesuré dans le repère de la zone.
+    const t = -(geste.z.r || 0) * Math.PI / 180
+    const px = ev.clientX - geste.x0
+    const py = ev.clientY - geste.y0
+    const lx = px * Math.cos(t) - py * Math.sin(t)
+    const ly = px * Math.sin(t) + py * Math.cos(t)
+    z.w = arr(Math.min(1 - z.x, Math.max(0.03, geste.z.w + lx / geste.l)))
+    z.h = arr(Math.min(1 - z.y, Math.max(0.015, geste.z.h + ly / geste.h)))
   }
 }
 function fin(ev) {
@@ -188,8 +224,8 @@ onMounted(dessiner)
 <style scoped>
 .affiche-zones { display: flex; flex-direction: column; gap: 8px; }
 .affiche-zones-ajout { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.85em; }
-.affiche-zones-scene { position: relative; width: 100%; min-height: 60px; background: #e5e7eb; border-radius: 6px; overflow: hidden; touch-action: none; user-select: none; }
-.affiche-zones-toile { display: block; width: 100%; height: auto; }
+.affiche-zones-scene { position: relative; width: 100%; min-height: 60px; background: #e5e7eb; border-radius: 6px; margin-top: 34px; overflow: visible; touch-action: none; user-select: none; }
+.affiche-zones-toile { display: block; width: 100%; height: auto; border-radius: 6px; }
 .affiche-zones-erreur { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; padding: 12px; text-align: center; font-size: 0.85em; color: #b91c1c; }
 .affiche-zone { position: absolute; box-sizing: border-box; border: 2px dashed rgba(37, 99, 235, 0.9); background: rgba(37, 99, 235, 0.08); cursor: move; touch-action: none; }
 .affiche-zone.choisie { border-style: solid; border-color: #f59e0b; background: rgba(245, 158, 11, 0.1); }
@@ -197,6 +233,12 @@ onMounted(dessiner)
 .affiche-zone.choisie .affiche-zone-nom { background: #f59e0b; }
 /* Poignée assez grande pour un doigt. */
 .affiche-zone-poignee { position: absolute; right: -9px; bottom: -9px; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 2px solid #2563eb; cursor: nwse-resize; touch-action: none; }
+.affiche-zone-rotation { position: absolute; left: 50%; top: -34px; width: 24px; height: 24px; margin-left: -12px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #f59e0b; color: #fff; font-size: 15px; line-height: 1; cursor: grab; touch-action: none; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
+.affiche-zone-rotation::after { content: ''; position: absolute; top: 100%; left: 50%; width: 2px; height: 10px; margin-left: -1px; background: #f59e0b; }
+.affiche-zone-angle { display: flex; align-items: center; gap: 6px; }
+.affiche-zone-angle input[type=range] { flex: 1; min-width: 0; }
+.affiche-zone-angle input[type=number] { width: 4.5em; padding: 5px; border: 1px solid #d1d5db; border-radius: 4px; }
+.affiche-zone-angle-zero { padding: 4px 8px; border: 1px solid #d1d5db; border-radius: 4px; background: #fff; cursor: pointer; }
 .affiche-zone.choisie .affiche-zone-poignee { border-color: #f59e0b; }
 .affiche-zones-reglages { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; align-items: end; padding: 8px; border: 1px solid #fcd34d; border-radius: 6px; background: #fffbeb; }
 .affiche-zones-reglages label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85em; font-weight: 600; color: #374151; }

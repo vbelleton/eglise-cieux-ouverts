@@ -1138,6 +1138,8 @@ export function zoneLibreValide(z) {
     m: ['', 'maj', 'min'].includes(z.m) ? z.m : '',
     ...(z.f === 'auto' || COULEUR.test(z.f || '') ? { f: z.f === 'auto' ? 'auto' : z.f.toLowerCase() } : {}),
     ...(z.o ? { o: 1 } : {}),
+    // Inclinaison en degrés (sens des aiguilles d'une montre), autour du centre du cadre.
+    ...(Math.round(borne(z.r, -180, 180, 0)) ? { r: Math.round(borne(z.r, -180, 180, 0)) } : {}),
   }
 }
 
@@ -1266,14 +1268,26 @@ async function dessinerAfficheLibre(canvas, modele, textes, echelle) {
     }
     return { r, couleur }
   })
-  for (const { r, couleur } of masques) {
+  // Zone inclinée : tout (cache compris) tourne autour du centre du cadre.
+  const pivoter = (r, angle) => {
+    if (!angle) return
+    ctx.translate(r.x + r.w / 2, r.y + r.h / 2)
+    ctx.rotate(angle * Math.PI / 180)
+    ctx.translate(-(r.x + r.w / 2), -(r.y + r.h / 2))
+  }
+  masques.forEach(({ r, couleur }, i) => {
+    ctx.save()
+    pivoter(r, modele.zones.filter(z => z.f)[i].r)
     ctx.fillStyle = couleur
     ctx.fillRect(r.x, r.y, r.w, r.h)
-  }
+    ctx.restore()
+  })
   for (const z of modele.zones) {
     const texte = casse((textes?.[z.cle] || '').trim(), z.m)
     if (!texte) continue
     const r = px(z)
+    ctx.save()
+    pivoter(r, z.r)
     const police = POLICES_LIBRES.find(p => p.id === z.p) || POLICES_LIBRES[0]
     // Le cadre est la hauteur des majuscules : taille de police ≈ 1,4 × cadre.
     const taille = r.h * 1.4
@@ -1291,6 +1305,7 @@ async function dessinerAfficheLibre(canvas, modele, textes, echelle) {
       couleur: z.k,
       ombre: z.o ? { couleur: 'rgba(0, 0, 0, 0.5)', flou: Math.max(4, r.h * 0.25) } : undefined,
     }, texte)
+    ctx.restore()
   }
   return canvas
 }

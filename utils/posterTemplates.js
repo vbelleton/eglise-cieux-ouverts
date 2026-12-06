@@ -955,6 +955,7 @@ function dessinerZone(ctx, zone, texte) {
 // `echelle` < 1 : image réduite (cartes d'agenda, bien moins lourdes à dessiner
 // et à compresser) ; toutes les positions restent celles du format du fond.
 export async function dessinerAffiche(canvas, modele, textes, echelle = 1) {
+  if (modele.libre) return dessinerAfficheLibre(canvas, modele, textes, echelle)
   const [fond] = await Promise.all([chargerFond(modele.fond), chargerPolicesAffiches()])
   canvas.width = Math.round(modele.largeur * echelle)
   canvas.height = Math.round(modele.hauteur * echelle)
@@ -977,6 +978,7 @@ export async function dessinerAffiche(canvas, modele, textes, echelle = 1) {
 // Modèle dont `url` est le fond (adresse relative ou absolue), sinon null.
 export function modelePourImage(url) {
   if (!url || typeof url !== 'string') return null
+  if (url.includes('#')) return modeleLibre(url)
   let chemin = url
   try { chemin = new URL(url, 'https://x.invalid').pathname } catch { return null }
   return MODELES_AFFICHES.find(m => m.fond === chemin) || null
@@ -1018,8 +1020,9 @@ function decalagesValides(texte) {
 
 // { rythme: texte | null (automatique), jours: [décalages] ([] : ce jour) }.
 export function reglagesAffiche(url) {
-  let q = null
-  try { q = new URL(String(url || ''), 'https://x.invalid').searchParams } catch { /* adresse illisible : aucun réglage */ }
+  // Affiche libre : réglages dans le fragment (#affiche=…&r=…&j=…).
+  let q = zonesLibres(url) ? parametresFragment(url) : null
+  if (!q) try { q = new URL(String(url || ''), 'https://x.invalid').searchParams } catch { /* adresse illisible : aucun réglage */ }
   if (!q) return { rythme: null, jours: [] }
   const jours = decalagesValides(q.get('j'))
   return { rythme: q.has('r') ? q.get('r').trim().slice(0, 80) : null, jours: jours.length === 1 && jours[0] === 0 ? [] : jours }
@@ -1066,14 +1069,228 @@ export function afficheSeance(modele, { date, heure, titre, rythme, url, echelle
   const reg = reglagesAffiche(url)
   const rythmeFinal = reg.rythme !== null ? reg.rythme : rythme
   const dates = joursAnnonces(jour, reg.jours)
-  const cle = `${modele.id}|${dates.join(',')}|${heure || ''}|${titre || ''}|${rythmeFinal || ''}|${echelle}`
+  const cle = `${modele.libre ? url : modele.id}|${dates.join(',')}|${heure || ''}|${titre || ''}|${rythmeFinal || ''}|${echelle}`
   if (!affichesGenerees.has(cle)) {
     affichesGenerees.set(cle, (async () => {
       const canvas = document.createElement('canvas')
       await dessinerAffiche(canvas, modele, textesParDefaut(modele, { date: jour, dates, heure, titre, rythme: rythmeFinal }), echelle)
       const blob = await new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('Affiche impossible'))), 'image/jpeg', 0.88))
       return URL.createObjectURL(blob)
-    })().catch((err) => { affichesGenerees.delete(cle); throw err }))
+    })().catch((err) => {
+      affichesGenerees.delete(cle)
+      // Affiche libre impossible à dessiner (image d'un autre site qui
+      // interdit sa lecture) : l'image telle quelle plutôt que rien.
+      if (modele.libre) return imageSansAffiche(modele.fond)
+      throw err
+    }))
   }
   return affichesGenerees.get(cle)
+}
+
+// ── Affiche libre : n'importe quelle image, zones placées dans l'admin ──
+// Plus besoin de coder un modèle par visuel : l'admin place, une fois, des
+// zones (date, heure, rythme…) sur l'image de la fiche, et ces zones sont
+// rangées dans l'adresse de l'image elle-même, après un « # » :
+//   /api/media/uploads/affiche.jpg#affiche=<zones en base64url>&r=…&j=0,1
+// Le fragment n'est jamais envoyé au serveur : même fichier, même cache, et
+// aucun appel Cloudflare de plus — l'affiche se dessine dans le navigateur,
+// comme les modèles. Un site qui ignore ce mécanisme montre l'image seule.
+//
+// Positions et tailles en fractions de l'image (0 à 1) : indépendantes de sa
+// résolution. Une zone « masque » peut recouvrir le texte déjà imprimé sur
+// l'image (« 18H30 ») d'une couleur unie, prise automatiquement autour d'elle.
+
+export const ZONES_LIBRES = [
+  { cle: 'date', libelle: 'Date', valeur: ({ dates }) => datesEnToutesLettres(dates) },
+  { cle: 'heure', libelle: 'Heure', valeur: ({ heure }) => heureAffiche(heure) },
+  { cle: 'date_heure', libelle: 'Date et heure', valeur: ({ dates, heure }) => [datesEnToutesLettres(dates), heureAffiche(heure)].filter(Boolean).join(' • ') },
+  { cle: 'rythme', libelle: 'Rythme', valeur: ({ rythme }) => rythmeAffiche(rythme) },
+  { cle: 'titre', libelle: 'Titre', valeur: ({ titre }) => titreAffiche(titre) },
+]
+
+export const POLICES_LIBRES = [
+  { id: 'dm', libelle: 'DM Sans (gras)', famille: 'DM Sans Affiche', graisse: '700' },
+  { id: 'lexend', libelle: 'Lexend (très gras)', famille: 'Lexend Affiche', graisse: '800' },
+  { id: 'bebas', libelle: 'Bebas (capitales étroites)', famille: 'Bebas Affiche', graisse: '400' },
+  { id: 'montserrat', libelle: 'Montserrat', famille: 'Montserrat Affiche', graisse: '400' },
+  { id: 'crimson', libelle: 'Crimson (avec empattements)', famille: 'Crimson Affiche', graisse: '400' },
+]
+
+const MARQUE_LIBRE = 'affiche'
+const borne = (v, min, max, defaut) => (Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Number(v))) : defaut)
+const arrondi = v => Math.round(v * 10000) / 10000
+const COULEUR = /^#[0-9a-f]{6}$/i
+
+// Zone propre (valeurs bornées, champs inconnus retirés) ; null si inutilisable.
+export function zoneLibreValide(z) {
+  if (!z || !ZONES_LIBRES.some(d => d.cle === z.c)) return null
+  const x = borne(z.x, 0, 0.98, 0.05)
+  const y = borne(z.y, 0, 0.98, 0.05)
+  return {
+    c: z.c,
+    x: arrondi(x),
+    y: arrondi(y),
+    w: arrondi(borne(z.w, 0.02, 1 - x, 0.3)),
+    h: arrondi(borne(z.h, 0.01, 1 - y, 0.08)),
+    p: POLICES_LIBRES.some(p => p.id === z.p) ? z.p : 'dm',
+    k: COULEUR.test(z.k || '') ? z.k.toLowerCase() : '#ffffff',
+    a: ['g', 'c', 'd'].includes(z.a) ? z.a : 'g',
+    m: ['', 'maj', 'min'].includes(z.m) ? z.m : '',
+    ...(z.f === 'auto' || COULEUR.test(z.f || '') ? { f: z.f === 'auto' ? 'auto' : z.f.toLowerCase() } : {}),
+    ...(z.o ? { o: 1 } : {}),
+  }
+}
+
+function versBase64Url(texte) {
+  const octets = new TextEncoder().encode(texte)
+  let bin = ''
+  for (const o of octets) bin += String.fromCharCode(o)
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+function depuisBase64Url(texte) {
+  const bin = atob(String(texte).replace(/-/g, '+').replace(/_/g, '/'))
+  return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)))
+}
+
+// Adresse sans le fragment d'affiche (l'image elle-même).
+export function imageSansAffiche(url) {
+  return String(url || '').split('#')[0]
+}
+
+function parametresFragment(url) {
+  const i = String(url || '').indexOf('#')
+  return i < 0 ? null : new URLSearchParams(String(url).slice(i + 1))
+}
+
+// Zones d'une affiche libre lues dans l'adresse, ou null.
+export function zonesLibres(url) {
+  const q = parametresFragment(url)
+  if (!q || !q.has(MARQUE_LIBRE)) return null
+  try {
+    const brut = JSON.parse(depuisBase64Url(q.get(MARQUE_LIBRE)))
+    const zones = (Array.isArray(brut) ? brut : []).map(zoneLibreValide).filter(Boolean).slice(0, 8)
+    return zones.length ? zones : null
+  } catch { return null }
+}
+
+// Adresse de l'image `image` avec ses zones et ses réglages (rythme, jours).
+export function urlAfficheLibre(image, zones, { rythme = null, jours = [] } = {}) {
+  const propres = (zones || []).map(zoneLibreValide).filter(Boolean)
+  const base = imageSansAffiche(image)
+  if (!base || !propres.length) return base
+  const q = new URLSearchParams()
+  q.set(MARQUE_LIBRE, versBase64Url(JSON.stringify(propres)))
+  if (rythme !== null && rythme !== undefined) q.set('r', String(rythme).trim().slice(0, 80))
+  const j = decalagesValides(Array.isArray(jours) ? jours.join(',') : jours)
+  if (j.length && !(j.length === 1 && j[0] === 0)) q.set('j', j.join(','))
+  return `${base}#${q.toString().replace(/%2C/g, ',')}`
+}
+
+// Modèle « à la volée » d'une affiche libre : même forme que les modèles codés
+// (zones avec `valeur`), positions en fractions résolues au dessin.
+function modeleLibre(url) {
+  const zones = zonesLibres(url)
+  return zones ? modeleLibreDepuisZones(imageSansAffiche(url), zones) : null
+}
+
+// Même chose à partir d'une image et de zones (aperçu de l'éditeur).
+export function modeleLibreDepuisZones(image, zonesBrutes) {
+  const zones = (zonesBrutes || []).map(zoneLibreValide).filter(Boolean)
+  const fond = imageSansAffiche(image)
+  return {
+    id: 'libre',
+    libre: true,
+    libelle: 'Mon image (zones placées à la main)',
+    motsCles: [],
+    fond,
+    zones: zones.map(z => ({ ...z, cle: z.c, libelle: ZONES_LIBRES.find(d => d.cle === z.c).libelle, valeur: ZONES_LIBRES.find(d => d.cle === z.c).valeur })),
+  }
+}
+
+// Une image téléversée sur le site est chargée par son chemin : même origine
+// quel que soit le domaine (www, pages.dev), donc canvas lisible.
+function adresseFondLibre(url) {
+  try {
+    const u = new URL(url, 'https://x.invalid')
+    if (u.pathname.startsWith('/api/media/uploads/') || u.pathname.startsWith('/affiches/') || u.hostname === 'x.invalid') return u.pathname + u.search
+  } catch { /* adresse illisible : telle quelle */ }
+  return url
+}
+
+// Couleur dominante (médiane) d'une bande autour du rectangle : sert à
+// recouvrir le texte imprimé sur l'image.
+function couleurAutour(ctx, x, y, w, h) {
+  const marge = Math.max(3, Math.round(Math.min(w, h) * 0.15))
+  const W = ctx.canvas.width
+  const H = ctx.canvas.height
+  const x0 = Math.max(0, Math.floor(x - marge))
+  const y0 = Math.max(0, Math.floor(y - marge))
+  const x1 = Math.min(W, Math.ceil(x + w + marge))
+  const y1 = Math.min(H, Math.ceil(y + h + marge))
+  const d = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data
+  const r = []; const g = []; const b = []
+  const larg = x1 - x0
+  for (let i = 0; i < d.length; i += 4) {
+    const px = x0 + (i / 4) % larg
+    const py = y0 + Math.floor(i / 4 / larg)
+    if (px >= x && px < x + w && py >= y && py < y + h) continue // l'intérieur : le texte à cacher
+    r.push(d[i]); g.push(d[i + 1]); b.push(d[i + 2])
+  }
+  if (!r.length) return '#ffffff'
+  const med = a => a.sort((p, q) => p - q)[a.length >> 1]
+  return `rgb(${med(r)}, ${med(g)}, ${med(b)})`
+}
+
+const casse = (texte, m) => (m === 'maj' ? texte.toLocaleUpperCase('fr') : m === 'min' ? texte.toLocaleLowerCase('fr') : texte)
+
+// Dessine une affiche libre : l'image à sa taille (au plus 1600 de large),
+// les masques d'abord (couleur prise sur l'image d'origine), puis les textes.
+async function dessinerAfficheLibre(canvas, modele, textes, echelle) {
+  const [fond] = await Promise.all([chargerFond(adresseFondLibre(modele.fond)), chargerPolicesAffiches()])
+  const nw = fond.naturalWidth || fond.width || 1600
+  const nh = fond.naturalHeight || fond.height || 900
+  const W = Math.min(1600, nw)
+  const H = Math.round(nh * W / nw)
+  canvas.width = Math.round(W * echelle)
+  canvas.height = Math.round(H * echelle)
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  ctx.scale(echelle, echelle)
+  ctx.drawImage(fond, 0, 0, W, H)
+  const px = z => ({ x: z.x * W, y: z.y * H, w: z.w * W, h: z.h * H })
+  const masques = modele.zones.filter(z => z.f).map((z) => {
+    const r = px(z)
+    let couleur = z.f
+    if (z.f === 'auto') {
+      // Mesuré à l'échelle réelle du canvas (scale ne s'applique pas à getImageData).
+      try { couleur = couleurAutour(ctx, r.x * echelle, r.y * echelle, r.w * echelle, r.h * echelle) } catch { couleur = '#ffffff' }
+    }
+    return { r, couleur }
+  })
+  for (const { r, couleur } of masques) {
+    ctx.fillStyle = couleur
+    ctx.fillRect(r.x, r.y, r.w, r.h)
+  }
+  for (const z of modele.zones) {
+    const texte = casse((textes?.[z.cle] || '').trim(), z.m)
+    if (!texte) continue
+    const r = px(z)
+    const police = POLICES_LIBRES.find(p => p.id === z.p) || POLICES_LIBRES[0]
+    // Le cadre est la hauteur des majuscules : taille de police ≈ 1,4 × cadre.
+    const taille = r.h * 1.4
+    ctx.font = `${police.graisse} ${taille}px "${police.famille}"`
+    const capitale = ctx.measureText('H').actualBoundingBoxAscent || taille * 0.7
+    const tailleFinale = taille * (r.h / capitale)
+    dessinerZone(ctx, {
+      x: z.a === 'c' ? r.x + r.w / 2 : z.a === 'd' ? r.x + r.w : r.x,
+      alignement: z.a === 'c' ? 'centre' : z.a === 'd' ? 'droite' : undefined,
+      base: r.y + r.h,
+      largeurMax: r.w,
+      famille: police.famille,
+      graisse: police.graisse,
+      taille: tailleFinale,
+      couleur: z.k,
+      ombre: z.o ? { couleur: 'rgba(0, 0, 0, 0.5)', flou: Math.max(4, r.h * 0.25) } : undefined,
+    }, texte)
+  }
+  return canvas
 }

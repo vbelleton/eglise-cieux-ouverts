@@ -62,6 +62,30 @@ export function texteEvenement(evt, { dates = [], rythme = '', url = SITE + '/ag
   return lignes.join('\n')
 }
 
+/**
+ * Texte des événements d'une semaine, jour après jour, pour un SMS.
+ * `jours` : [{ date, events: [{ titre, heure, fin, lieu }] }] ; les jours sans
+ * événement sont omis. Renvoie '' s'il n'y a rien.
+ */
+export function texteSemaine(jours, { url = SITE + '/agenda' } = {}) {
+  const avec = (jours || []).filter(j => j.events && j.events.length)
+  if (!avec.length) return ''
+  const court = (d) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
+  const premier = jours[0].date
+  const dernier = jours[jours.length - 1].date
+  const lignes = [`📅 Cette semaine à l'Église Cieux Ouverts (du ${court(premier)} au ${court(dernier)})`]
+  for (const j of avec) {
+    lignes.push('', jourCourt(j.date))
+    const tries = [...j.events].sort((a, b) => (minutes(a.heure) ?? -1) - (minutes(b.heure) ?? -1))
+    for (const e of tries) {
+      const h = plage(e.heure, e.fin)
+      lignes.push(`• ${h ? h + ' · ' : ''}${e.titre}${e.lieu ? ' — ' + e.lieu : ''}`)
+    }
+  }
+  lignes.push('', url)
+  return lignes.join('\n')
+}
+
 // ---- Fichier .ics (RFC 5545) ----
 
 const ECHAPPE = (s) => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')

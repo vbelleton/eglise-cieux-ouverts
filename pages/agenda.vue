@@ -76,6 +76,11 @@
           </div>
       </template>
 
+      <div v-if="currentView === 'week'" class="semaine-partage">
+        <button type="button" class="btn-event btn-event-outline" data-testid="copier-semaine" @click="copierSemaine">📋 Copier la semaine</button>
+        <p class="event-modal-partage-msg" role="status" aria-live="polite">{{ messageSemaine }}</p>
+      </div>
+
       <div class="calendar-footer">
         <span class="tz-label">🌍 Europe/Paris</span>
       </div>
@@ -321,7 +326,7 @@ import ImageAgenda from '~/components/ImageAgenda.vue'
 import { modelePourImage } from '~/utils/posterTemplates.js'
 import { sanitizeHtml as sanitizeHtmlXss } from '~/utils/sanitize'
 import { estTermine, libelleRecurrence, regrouperCartes } from '~/utils/churchEvents.js'
-import { texteEvenement, fichierIcs, nomFichierIcs } from '~/utils/partagerEvenement.js'
+import { texteEvenement, texteSemaine, fichierIcs, nomFichierIcs } from '~/utils/partagerEvenement.js'
 
 
 usePageSeo({
@@ -460,14 +465,10 @@ function annoncerPartage(msg) {
 }
 onUnmounted(() => clearTimeout(minuteurPartage))
 
-async function copierEvenement() {
-  const evt = eventModal.value.event
-  if (!evt) return
-  const texte = texteEvenement(evt, { dates: eventModal.value.dates, rythme: libelleRecurrence(evt) || '' })
+async function copierTexte(texte) {
   try {
     await navigator.clipboard.writeText(texte)
-    annoncerPartage('Copié ! Collez-le dans votre message.')
-    return
+    return true
   } catch (e) { /* repli ci-dessous (http, ancien navigateur, permission refusée) */ }
   try {
     const zone = document.createElement('textarea')
@@ -478,11 +479,31 @@ async function copierEvenement() {
     zone.select()
     const ok = document.execCommand('copy')
     document.body.removeChild(zone)
-    annoncerPartage(ok ? 'Copié ! Collez-le dans votre message.' : 'La copie n\'a pas fonctionné.')
+    return ok
   } catch (e) {
-    annoncerPartage('La copie n\'a pas fonctionné.')
+    return false
   }
 }
+
+async function copierEvenement() {
+  const evt = eventModal.value.event
+  if (!evt) return
+  const ok = await copierTexte(texteEvenement(evt, { dates: eventModal.value.dates, rythme: libelleRecurrence(evt) || '' }))
+  annoncerPartage(ok ? 'Copié ! Collez-le dans votre message.' : 'La copie n\'a pas fonctionné.')
+}
+
+// Vue Semaine : tous les événements de la semaine affichée, jour après jour.
+const messageSemaine = ref('')
+let minuteurSemaine = null
+onUnmounted(() => clearTimeout(minuteurSemaine))
+async function copierSemaine() {
+  const texte = texteSemaine(weekDays.value)
+  clearTimeout(minuteurSemaine)
+  if (!texte) messageSemaine.value = 'Aucun événement cette semaine.'
+  else messageSemaine.value = (await copierTexte(texte)) ? 'Semaine copiée ! Collez-la dans votre message.' : 'La copie n\'a pas fonctionné.'
+  minuteurSemaine = setTimeout(() => { messageSemaine.value = '' }, 4000)
+}
+watch(currentDate, () => { messageSemaine.value = '' })
 
 function ajouterALAgenda() {
   const evt = eventModal.value.event
@@ -834,6 +855,8 @@ function formatDayModalDate(date) {
 .btn-event-outline:hover { background: #2563eb; color: white; }
 .event-modal-partage { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 14px; }
 .event-modal-partage .btn-event { cursor: pointer; font-family: inherit; min-height: 44px; }
+.semaine-partage { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 14px; }
+.semaine-partage .btn-event { cursor: pointer; font-family: inherit; min-height: 44px; }
 .event-modal-partage-msg { flex-basis: 100%; margin: 0; min-height: 1.3em; text-align: center; font-size: 0.85em; color: #047857; }
 @media (max-width: 600px) { .event-modal-partage .btn-event { flex: 1 1 100%; } }
 

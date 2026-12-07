@@ -41,3 +41,18 @@ test('« Ajouter à mon agenda » télécharge un fichier .ics', async ({ page }
   expect(contenu).toContain('DTSTART;TZID=Europe/Paris:20300315T193000')
   expect(contenu).toContain('SUMMARY:Soirée Cieux Ouverts')
 })
+
+test('vue Semaine : « Copier la semaine » copie les événements de la semaine affichée', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2030-03-12T10:00:00+01:00'))
+  await page.route('**/api/church-events*', (route) => route.fulfill({ json: EVENEMENTS }))
+  await page.goto('/agenda')
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Semaine', exact: true }).click()
+    await expect(page.getByTestId('copier-semaine')).toBeVisible({ timeout: 1500 })
+  }).toPass({ timeout: 20000 })
+  await page.getByTestId('copier-semaine').click()
+  await expect(page.getByRole('status').filter({ hasText: 'Semaine copiée' })).toBeVisible()
+  const texte = await page.evaluate(() => navigator.clipboard.readText())
+  expect(texte).toContain('Vendredi 15 mars')
+  expect(texte).toContain('19:30 – 21:30 · Soirée Cieux Ouverts — Salle Cieux Ouverts, Morlaix')
+})

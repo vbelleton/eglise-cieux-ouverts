@@ -56,7 +56,7 @@
                 :heure="slide.heure"
                 :titre="slide.titre"
                 :rythme="slide.rythme"
-                :prioritaire="i === 0"
+                :prioritaire="true"
                 class="dia-image-agenda"
               />
               <img
@@ -66,7 +66,7 @@
                 class="dia-image"
                 width="1600"
                 height="900"
-                :loading="i === 0 ? 'eager' : 'lazy'"
+                loading="eager"
                 :fetchpriority="i === 0 ? 'high' : undefined"
                 decoding="async"
                 draggable="false"

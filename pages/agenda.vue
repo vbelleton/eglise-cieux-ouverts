@@ -77,7 +77,8 @@
       </template>
 
       <div v-if="currentView === 'week'" class="semaine-partage">
-        <button type="button" class="btn-event btn-event-outline" data-testid="copier-semaine" @click="copierSemaine">📋 Copier la semaine</button>
+        <p class="partage-aide">Pour envoyer le programme de la semaine à quelqu'un, copiez-le puis collez-le dans un SMS.</p>
+        <button type="button" class="btn-partage" data-testid="copier-semaine" @click="copierSemaine"><span aria-hidden="true">📋</span> Copier la semaine</button>
         <p class="event-modal-partage-msg" role="status" aria-live="polite">{{ messageSemaine }}</p>
       </div>
 
@@ -246,8 +247,12 @@
           <a v-if="eventModal.event.billetterie" :href="eventModal.event.billetterie" target="_blank" rel="noopener" class="btn-event btn-event-outline">🎟️ Billetterie</a>
         </div>
         <div class="event-modal-partage">
-          <button type="button" class="btn-event btn-event-outline" data-testid="copier-evenement" @click="copierEvenement">📋 Copier</button>
-          <button type="button" class="btn-event btn-event-outline" data-testid="ajouter-agenda" @click="ajouterALAgenda">📆 Ajouter à mon agenda</button>
+          <p class="partage-titre">Partager cet événement</p>
+          <p class="partage-aide">Envoyez-le à quelqu'un par SMS, ou gardez-le dans l'agenda de votre téléphone.</p>
+          <div class="partage-boutons">
+            <button type="button" class="btn-partage" data-testid="copier-evenement" @click="copierEvenement"><span aria-hidden="true">📋</span> Copier pour un message</button>
+            <button type="button" class="btn-partage" data-testid="ajouter-agenda" @click="ajouterALAgenda"><span aria-hidden="true">📆</span> Ajouter à mon agenda</button>
+          </div>
           <p class="event-modal-partage-msg" role="status" aria-live="polite">{{ messagePartage }}</p>
         </div>
         <!-- Présence : visible uniquement pour un membre connecté participant à cet événement -->
@@ -853,12 +858,17 @@ function formatDayModalDate(date) {
 .btn-event:hover { background: #1d4ed8; }
 .btn-event-outline { background: transparent; border: 2px solid #2563eb; color: #2563eb; }
 .btn-event-outline:hover { background: #2563eb; color: white; }
-.event-modal-partage { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 14px; }
-.event-modal-partage .btn-event { cursor: pointer; font-family: inherit; min-height: 44px; }
-.semaine-partage { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 14px; }
-.semaine-partage .btn-event { cursor: pointer; font-family: inherit; min-height: 44px; }
-.event-modal-partage-msg { flex-basis: 100%; margin: 0; min-height: 1.3em; text-align: center; font-size: 0.85em; color: #047857; }
-@media (max-width: 600px) { .event-modal-partage .btn-event { flex: 1 1 100%; } }
+.event-modal-partage { margin-top: 18px; padding-top: 14px; border-top: 1px solid #e5e7eb; text-align: center; }
+.partage-titre { margin: 0 0 2px; font-size: 0.9em; font-weight: 700; color: #111827; }
+.partage-aide { margin: 0 0 10px; font-size: 0.82em; color: #6b7280; line-height: 1.4; }
+.partage-boutons { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.btn-partage { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 16px; background: #f3f4f6; color: #374151; border: 1px solid #e5e7eb; border-radius: 8px; font: inherit; font-size: 0.85em; font-weight: 600; cursor: pointer; transition: background .15s; }
+.btn-partage:hover { background: #e5e7eb; }
+.btn-partage:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.semaine-partage { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 14px; text-align: center; }
+.semaine-partage .partage-aide { margin: 0 0 6px; }
+.event-modal-partage-msg { margin: 6px 0 0; min-height: 1.3em; text-align: center; font-size: 0.85em; color: #047857; }
+@media (max-width: 600px) { .btn-partage { flex: 1 1 100%; justify-content: center; } }
 
 /* Ordre du jour */
 .agenda-list { display: flex; flex-direction: column; gap: 32px; }

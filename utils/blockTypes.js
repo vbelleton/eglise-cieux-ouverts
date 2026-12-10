@@ -950,7 +950,7 @@ export const BLOCK_TYPES = {
     defaults: {
       title: "S'inscrire au Parcours Alpha",
       intro: "Gratuit, sans engagement, sans aucune pression. Laisse-nous tes coordonnées : nous te recontactons avec les informations pratiques avant la première soirée.",
-      parcours: "Prochain parcours Alpha",
+      parcours: "Prochain Parcours Alpha",
       capacity: 0,
       fullText: "Désolé, ce parcours est complet. Contacte-nous pour être prévenu du prochain.",
       showAddress: true,
@@ -1542,10 +1542,10 @@ const LEGACY_BILLETTERIE_MARKER = "Aucun événement pour le moment.";
 export const PARCOURS_ALPHA_PROPS = {
   title: "Parcours Alpha",
   subtitle: "Des soirées pour explorer le sens de la vie et la foi chrétienne",
-  body: "<p>Alpha est une série de rencontres qui permet d'explorer librement, en petits groupes, les bases de la foi chrétienne. Que tu sois croyant, curieux ou sceptique, tu es bienvenu : chacun peut dire ce qu'il pense, ou ne rien dire du tout.</p><p><strong>Des questions pour y réfléchir</strong></p><ul><li>Qui est Jésus ?</li><li>Comment pouvons-nous avoir la foi ?</li><li>Comment Dieu nous guide-t-il ?</li></ul><div style=\"background:#fff;border-left:4px solid #064886;border-radius:8px;padding:14px 18px;margin:14px 0;\"><p style=\"margin:0;\"><strong>Prochain parcours</strong> : [à compléter : date de début]<br><strong>Lieu</strong> : 2 rue Jean Monnet, 29600 Morlaix</p></div><p><strong>Gratuit, sans engagement, sans aucune pression.</strong></p>",
-  image: "/images/activites-repas.jpg",
+  body: "<p>Le Parcours Alpha est une série de rencontres qui permet d'explorer librement, en petits groupes, les bases de la foi chrétienne. Que tu sois croyant, curieux ou sceptique, tu es bienvenu : chacun peut dire ce qu'il pense, ou ne rien dire du tout.</p><p><strong>Des questions pour y réfléchir</strong></p><ul><li>Qui est Jésus ?</li><li>Comment pouvons-nous avoir la foi ?</li><li>Comment Dieu nous guide-t-il ?</li></ul><div style=\"background:#fff;border-left:4px solid #064886;border-radius:8px;padding:14px 18px;margin:14px 0;\"><p style=\"margin:0;\"><strong>Prochain parcours</strong> : [à compléter : date de début]<br><strong>Lieu</strong> : 2 rue Jean Monnet, 29600 Morlaix</p></div><p><strong>Gratuit, sans engagement, sans aucune pression.</strong></p>",
+  image: "/images/parcours-alpha-table.jpg",
   reverse: false,
-  ctaText: "Je m'inscris au parcours Alpha",
+  ctaText: "Je m'inscris au Parcours Alpha",
   ctaLink: "#inscription-alpha",
   backgroundColor: "#f6f8fc",
   textColor: "#1a1a2e",
@@ -1555,7 +1555,7 @@ export const PARCOURS_ALPHA_PROPS = {
 const carte = (n, t, d) => `<div style="flex:1 1 260px;background:#fff;border-radius:14px;padding:22px;box-shadow:0 2px 10px rgba(6,72,134,.08);text-align:left;"><div style="width:34px;height:34px;border-radius:50%;background:#064886;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;margin-bottom:10px;">${n}</div><h3 style="margin:0 0 8px;color:#064886;">${t}</h3><p style="margin:0;line-height:1.6;">${d}</p></div>`;
 
 export const PARCOURS_ALPHA_DEROULEMENT = {
-  content: `<div style="max-width:900px;margin:0 auto;text-align:center;"><h2 style="color:#064886;margin:0 0 24px;">Comment se passe une rencontre</h2><div style="display:flex;flex-wrap:wrap;gap:18px;">${carte(1, "Un exposé", "Un temps pour présenter les bases de la foi chrétienne, à l'oral ou en vidéo.")}${carte(2, "Un échange en petits groupes", "Chacun partage ses idées et ses questions. Tu peux dire tout ce que tu veux, ou rien du tout. Un animateur aide à guider la conversation.")}</div></div>`,
+  content: `<div style="max-width:900px;margin:0 auto;text-align:center;"><h2 style="color:#064886;margin:0 0 24px;">Comment se passe une rencontre</h2><div style="display:flex;flex-wrap:wrap;gap:18px;">${carte(1, "Un dîner convivial offert", "Chaque rencontre commence autour d'un repas partagé, offert : le temps de faire connaissance, simplement.")}${carte(2, "Un exposé", "Un temps pour présenter les bases de la foi chrétienne, à l'oral ou en vidéo.")}${carte(3, "Un échange en petits groupes", "Chacun partage ses idées et ses questions. Tu peux dire tout ce que tu veux, ou rien du tout. Un animateur aide à guider la conversation.")}</div></div>`,
   backgroundColor: "#ffffff",
   textColor: "#1a1a2e",
   textAlign: "left",
@@ -1574,7 +1574,7 @@ export const PARCOURS_ALPHA_TROUVER = {
 
 export const PARCOURS_ALPHA_FAQ = {
   title: "Questions fréquentes",
-  subtitle: "Pour en savoir plus sur Alpha : parcoursalpha.fr",
+  subtitle: "Pour en savoir plus sur le Parcours Alpha : parcoursalpha.fr",
   items: [
     { question: "À qui s'adresse le parcours ?", answer: "À tous, quelles que soient tes croyances ou tes expériences." },
     { question: "Combien ça coûte ?", answer: "Rien : c'est offert." },
@@ -1611,7 +1611,7 @@ export function getDefaultBilletteriePage() {
 /**
  * Page Événements jamais retouchée depuis l'admin (le bloc par défaut
  * d'origine, intact) → remplacée par la page par défaut actuelle (liste des
- * prochains événements + parcours Alpha). Tout contenu réellement édité est
+ * prochains événements + Parcours Alpha). Tout contenu réellement édité est
  * renvoyé tel quel : on ne touche jamais au travail de l'admin.
  */
 export function upgradeLegacyBilletterie(blocks) {

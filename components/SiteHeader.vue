@@ -377,6 +377,27 @@ function onNavClick(e, item) {
     }
 }
 
+// Le ☰ touché avant l'hydratation a été pris en charge par le script de tête
+// (nuxt.config.ts) : on retire ce relais et on reprend l'état qu'il a laissé.
+function reprendreMenuAvantHydratation() {
+    const relais = window.__menuAvantHydratation;
+    if (!relais) return;
+    document.removeEventListener("click", relais, true);
+    window.__menuAvantHydratation = null;
+    document.querySelector(".site-header")?.classList.remove("menu-avant-js");
+    if (window.__menuOuvertAvantHydratation && !adminMode.value) {
+        menuOpen.value = true;
+        lockBodyScroll(true);
+    } else {
+        // L'hydratation ne corrige pas les classes : sans ce nettoyage, un
+        // `menu-open` posé par le relais resterait sur l'en-tête.
+        const entete = document.querySelector(".site-header");
+        entete?.classList.remove("menu-open");
+        entete?.querySelector("button.burger")?.setAttribute("aria-expanded", "false");
+    }
+    window.__menuOuvertAvantHydratation = false;
+}
+
 function toggleMenu() {
     if (adminMode.value) {
         if (window !== window.top) {
@@ -531,6 +552,7 @@ const retirerHooksNom = [
 
 onMounted(() => {
     isMounted.value = true;
+    reprendreMenuAvantHydratation();
     detecterHero();
     surveillerHero();
     window.addEventListener("scroll", onScroll);

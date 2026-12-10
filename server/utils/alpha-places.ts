@@ -39,6 +39,10 @@ export async function placesAlpha(event: any, parcoursDemande?: string): Promise
 
   const parcours = (parcoursDemande || bloc?.props?.parcours || NOM_PAR_DEFAUT).trim()
   const capacity = Math.max(0, Math.floor(Number(bloc?.props?.capacity) || 0))
-  const taken = contacts.filter((c: any) => c?.parcours === parcours).length
+  // Comparaison sans tenir compte des majuscules : le nom par défaut est passé
+  // de « Prochain parcours Alpha » à « Prochain Parcours Alpha » ; les
+  // inscriptions déjà reçues sous l'ancienne graphie doivent rester comptées.
+  const cle = parcours.toLocaleLowerCase('fr')
+  const taken = contacts.filter((c: any) => String(c?.parcours ?? '').trim().toLocaleLowerCase('fr') === cle).length
   return { parcours, capacity, taken, remaining: capacity > 0 ? Math.max(0, capacity - taken) : null }
 }

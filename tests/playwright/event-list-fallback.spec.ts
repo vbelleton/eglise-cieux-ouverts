@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 
 // Page Événements sans contenu enregistré : la page par défaut s'affiche
-// (en-tête, prochains événements, parcours Alpha). Le Worker événements est
+// (en-tête, prochains événements, Parcours Alpha). Le Worker événements est
 // simulé (un événement à venir) pour ne pas dépendre du réseau — non vide,
 // sinon le lien Événements est retiré de la navigation.
 const EVENEMENT = {

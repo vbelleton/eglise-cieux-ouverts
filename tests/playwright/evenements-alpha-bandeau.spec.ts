@@ -35,7 +35,7 @@ const PAGE_HISTORIQUE = [{
   visibility: { desktop: true, tablet: true, mobile: true },
 }]
 
-test.describe('Page Événements : parcours Alpha et prochains événements', () => {
+test.describe('Page Événements : Parcours Alpha et prochains événements', () => {
   test.beforeEach(async ({ request }) => {
     await resetMock(request)
   })
@@ -48,7 +48,7 @@ test.describe('Page Événements : parcours Alpha et prochains événements', ()
     await page.goto('/event-list')
     await expect(page.getByRole('heading', { name: 'Parcours Alpha', exact: true })).toBeVisible({ timeout: 15000 })
     await expect(page.getByText('Aucun événement pour le moment.')).toHaveCount(0)
-    await expect(page.getByRole('link', { name: /inscris au parcours Alpha/ })).toHaveAttribute('href', '#inscription-alpha')
+    await expect(page.getByRole('link', { name: /inscris au Parcours Alpha/ })).toHaveAttribute('href', '#inscription-alpha')
 
     await expect(page.getByText('Qui est Jésus ?')).toBeVisible()
     await expect(page.getByText('Comment se passe une rencontre')).toBeVisible()

@@ -346,7 +346,7 @@
   "inscriptionAlpha": {
     "title": "S'inscrire au Parcours Alpha",
     "intro": "Gratuit, sans engagement, sans aucune pression. Laisse-nous tes coordonnées : nous te recontactons avec les informations pratiques avant la première soirée.",
-    "parcours": "Prochain parcours Alpha",
+    "parcours": "Prochain Parcours Alpha",
     "capacity": 0,
     "fullText": "Désolé, ce parcours est complet. Contacte-nous pour être prévenu du prochain.",
     "showAddress": true,

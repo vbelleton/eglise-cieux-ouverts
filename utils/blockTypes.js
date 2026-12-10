@@ -1543,7 +1543,7 @@ export const PARCOURS_ALPHA_PROPS = {
   title: "Parcours Alpha",
   subtitle: "Des soirées pour explorer le sens de la vie et la foi chrétienne",
   body: "<p>Le Parcours Alpha est une série de rencontres qui permet d'explorer librement, en petits groupes, les bases de la foi chrétienne. Que tu sois croyant, curieux ou sceptique, tu es bienvenu : chacun peut dire ce qu'il pense, ou ne rien dire du tout.</p><p><strong>Des questions pour y réfléchir</strong></p><ul><li>Qui est Jésus ?</li><li>Comment pouvons-nous avoir la foi ?</li><li>Comment Dieu nous guide-t-il ?</li></ul><div style=\"background:#fff;border-left:4px solid #064886;border-radius:8px;padding:14px 18px;margin:14px 0;\"><p style=\"margin:0;\"><strong>Prochain parcours</strong> : [à compléter : date de début]<br><strong>Lieu</strong> : 2 rue Jean Monnet, 29600 Morlaix</p></div><p><strong>Gratuit, sans engagement, sans aucune pression.</strong></p>",
-  image: "/photos/slide-pizza.jpg",
+  image: "/images/parcours-alpha-table.jpg",
   reverse: false,
   ctaText: "Je m'inscris au Parcours Alpha",
   ctaLink: "#inscription-alpha",

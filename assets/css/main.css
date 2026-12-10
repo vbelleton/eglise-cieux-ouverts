@@ -30,7 +30,16 @@
   padding: 0;
 }
 
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
 html {
+  /* Pas de zoom au double toucher (iPhone) : toucher vite deux fois le ☰ ou
+     un bouton zoomait la page. Le zoom à deux doigts reste possible. */
+  touch-action: manipulation;
   scroll-behavior: smooth;
   background-color: var(--bg-light);
   overflow-x: clip;

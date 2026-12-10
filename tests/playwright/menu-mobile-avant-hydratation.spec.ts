@@ -51,4 +51,38 @@ test.describe("Menu mobile avant l'hydratation", () => {
     await burger.click();
     await expect(page.locator(".site-header")).toHaveClass(/menu-open/);
   });
+
+  test("touchers répétés pendant le chargement : l'état final reste cohérent", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route("**/_nuxt/**/*.js", async (route) => {
+      await new Promise((r) => setTimeout(r, 1500));
+      await route.continue();
+    });
+    await page.goto("/", { waitUntil: "commit" });
+    const burger = page.locator("button.burger");
+    await burger.waitFor();
+    const debut = Date.now();
+    while (Date.now() - debut < 4000) {
+      await burger.click({ timeout: 2000 }).catch(() => {});
+      await page.waitForTimeout(170);
+    }
+    await page.waitForFunction(() => (window as any).__menuAvantHydratation === null, null, { timeout: 20000 });
+    const etat = () => page.evaluate(() => ({
+      classe: document.querySelector(".site-header")!.classList.contains("menu-open"),
+      aria: document.querySelector("button.burger")!.getAttribute("aria-expanded"),
+    }));
+    const avant = await etat();
+    expect(avant.aria).toBe(avant.classe ? "true" : "false");
+    await burger.click();
+    const apres = await etat();
+    expect(apres.classe).toBe(!avant.classe);
+    expect(apres.aria).toBe(apres.classe ? "true" : "false");
+  });
+
+  test("pas de zoom au double toucher sur iPhone (touch-action: manipulation)", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).touchAction)).toBe("manipulation");
+    expect(await page.locator("button.burger").evaluate((el) => getComputedStyle(el).touchAction)).toBe("manipulation");
+  });
 });

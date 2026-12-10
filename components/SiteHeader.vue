@@ -384,18 +384,21 @@ function reprendreMenuAvantHydratation() {
     if (!relais) return;
     document.removeEventListener("click", relais, true);
     window.__menuAvantHydratation = null;
-    document.querySelector(".site-header")?.classList.remove("menu-avant-js");
-    if (window.__menuOuvertAvantHydratation && !adminMode.value) {
+    const entete = document.querySelector(".site-header");
+    entete?.classList.remove("menu-avant-js");
+    // L'état laissé par le relais est la classe elle-même (pas un drapeau à
+    // part, qui pouvait se désynchroniser au moment de l'hydratation).
+    const ouvert = !!entete?.classList.contains("menu-open");
+    document.body.style.overflow = "";
+    if (ouvert && !adminMode.value) {
         menuOpen.value = true;
         lockBodyScroll(true);
-    } else {
+    } else if (!menuOpen.value) {
         // L'hydratation ne corrige pas les classes : sans ce nettoyage, un
         // `menu-open` posé par le relais resterait sur l'en-tête.
-        const entete = document.querySelector(".site-header");
         entete?.classList.remove("menu-open");
         entete?.querySelector("button.burger")?.setAttribute("aria-expanded", "false");
     }
-    window.__menuOuvertAvantHydratation = false;
 }
 
 function toggleMenu() {

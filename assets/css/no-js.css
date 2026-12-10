@@ -86,6 +86,13 @@ html:not(.no-js) .nojs-only {
   visibility: visible !important;
 }
 
+/* ☰ touché avant l'hydratation (relais du script de tête, nuxt.config.ts) :
+   si le menu enregistré n'a pas pu être lu côté serveur, on montre les
+   libellés d'origine plutôt qu'un panneau vide, comme sans JS. */
+.site-header.menu-avant-js.menu-pending .nav-mobile {
+  visibility: visible !important;
+}
+
 /* Téléphone : le ☰ est un bouton piloté par JS. Sans JS on le remplace par un
    lien vers #mobile-navigation, et `:target` ouvre le menu — en CSS seul. */
 .no-js button.burger {

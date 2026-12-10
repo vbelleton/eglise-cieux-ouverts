@@ -54,7 +54,18 @@ export default defineNuxtConfig({
       htmlAttrs: { lang: 'fr', class: 'no-js' },
       // Retire la classe no-js dès que JS s'exécute : avec JS désactivé elle
       // reste et active les fallbacks CSS (contenu/animations visibles, SEO).
-      script: [{ innerHTML: "document.documentElement.classList.remove('no-js')", tagPosition: 'head' }],
+      // Second script : sur téléphone, le ☰ n'est qu'un bouton Vue, inerte tant
+      // que l'application n'est pas hydratée (plusieurs secondes sur un réseau
+      // mobile) — « on n'arrive pas à ouvrir le menu au début ». Ce relais
+      // ouvre / ferme le menu en posant `menu-open` lui-même ; SiteHeader.vue
+      // reprend l'état et retire ce relais au montage (onMounted).
+      script: [
+        { innerHTML: "document.documentElement.classList.remove('no-js')", tagPosition: 'head' },
+        {
+          innerHTML: "window.__menuAvantHydratation=function(e){var b=e.target&&e.target.closest&&e.target.closest('button.burger');var h=b&&b.closest('.site-header');if(!h)return;var o=!h.classList.contains('menu-open');h.classList.toggle('menu-open',o);h.classList.add('menu-avant-js');b.setAttribute('aria-expanded',o?'true':'false');window.__menuOuvertAvantHydratation=o};document.addEventListener('click',window.__menuAvantHydratation,true)",
+          tagPosition: 'head',
+        },
+      ],
       // Application installable (PWA) : manifeste + service worker
       // (public/sw.js, enregistré par plugins/pwa.client.ts).
       link: [

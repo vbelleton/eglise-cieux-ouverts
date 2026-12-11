@@ -68,6 +68,7 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signOut as firebaseSignOut,
 } from 'firebase/auth'
@@ -226,7 +227,9 @@ async function doEmailSubmit() {
     if (loginMode.value === 'login') {
       await signInWithEmailAndPassword($auth, loginEmailInput.value, loginPasswordInput.value)
     } else if (loginMode.value === 'register') {
-      await createUserWithEmailAndPassword($auth, loginEmailInput.value, loginPasswordInput.value)
+      const { user: cree } = await createUserWithEmailAndPassword($auth, loginEmailInput.value, loginPasswordInput.value)
+      // En cas d'échec, ConfirmerAdresse.vue permet de redemander le lien.
+      await sendEmailVerification(cree).catch((e) => console.warn('admin: lien de confirmation non envoyé', e))
     } else {
       await sendPasswordResetEmail($auth, loginEmailInput.value)
       authFeedback.value = 'Email de réinitialisation envoyé — vérifie ta boîte mail.'

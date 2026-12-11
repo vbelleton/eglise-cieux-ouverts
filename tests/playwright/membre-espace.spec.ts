@@ -58,6 +58,35 @@ test.describe('Espace membre — /membre', () => {
     await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible()
   })
 
+  test('adresse non confirmée : rappel affiché, retiré une fois confirmée', async ({ page }) => {
+    await page.addInitScript(() => {
+      const u = {
+        uid: 'cli-test-member',
+        email: 'ci-member@tests.fr',
+        displayName: 'Claire Membre',
+        emailVerified: false,
+        getIdToken: async () => 'mock-test-token:ci-member@tests.fr',
+        reload: async () => { u.emailVerified = !!(window as unknown as Record<string, unknown>).__LIEN_CLIQUE },
+      }
+      ;(window as unknown as Record<string, unknown>).__MOCK_AUTH_RESULT = u
+    })
+    await page.goto('/membre')
+    const rappel = page.locator('.confirmer-adresse')
+    await expect(rappel).toContainText('ci-member@tests.fr')
+    await rappel.getByRole('button', { name: "C'est fait" }).click()
+    await expect(rappel).toContainText("n'est pas encore confirmée")
+    await page.evaluate(() => { (window as unknown as Record<string, unknown>).__LIEN_CLIQUE = true })
+    await rappel.getByRole('button', { name: "C'est fait" }).click()
+    await expect(rappel).toHaveCount(0)
+  })
+
+  test('adresse confirmée : aucun rappel', async ({ page }) => {
+    await loginAsMember(page)
+    await page.goto('/membre')
+    await expect(page.getByText('Bonjour Claire')).toBeVisible({ timeout: 5000 })
+    await expect(page.locator('.confirmer-adresse')).toHaveCount(0)
+  })
+
   test('connecté : dashboard avec onglets et ressource "Nouveau"', async ({ page }) => {
     await loginAsMember(page)
     await page.goto('/membre')

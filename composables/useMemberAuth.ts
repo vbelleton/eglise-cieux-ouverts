@@ -2,6 +2,7 @@ import { ref, computed } from 'vue'
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signOut as firebaseSignOut,
 } from 'firebase/auth'
@@ -64,7 +65,9 @@ export function useMemberAuth() {
   }
 
   async function registerEmail(email: string, password: string) {
-    await createUserWithEmailAndPassword($auth, email, password)
+    const { user: created } = await createUserWithEmailAndPassword($auth, email, password)
+    // En cas d'échec, ConfirmerAdresse.vue permet de redemander le lien.
+    await sendEmailVerification(created).catch((e) => console.warn('useMemberAuth: lien de confirmation non envoyé', e))
   }
 
   async function resetPassword(email: string) {

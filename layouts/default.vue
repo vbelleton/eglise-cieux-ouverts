@@ -54,6 +54,9 @@
             />
         </div>
         <MenuEditor v-if="isMounted && isAdminMode && !isInnerPreview" />
+        <ClientOnly>
+            <ConfirmerAdresse v-if="isMounted && !isInnerPreview && (isAdminMode || route.path === '/membre')" />
+        </ClientOnly>
     </div>
 </template>
 

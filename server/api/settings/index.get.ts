@@ -54,7 +54,7 @@ function normalizeMemberTabOrder(data: Record<string, any> | null): string[] {
   return MEMBER_TABS
 }
 
-// Réponse publique + `contactEmails` uniquement si l'appelant est admin.
+// Réponse publique + `contactEmails`/`alphaEmails` uniquement si l'appelant est admin.
 function buildResponse(data: Record<string, any> | null, isAdmin: boolean) {
   return {
     hideEventsPageIfEmpty: data?.hideEventsPageIfEmpty === true,
@@ -67,7 +67,10 @@ function buildResponse(data: Record<string, any> | null, isAdmin: boolean) {
     adresseDons: adresseDonsCourante(data),
     socialLinks: normalizeSocialLinks(data),
     memberTabOrder: normalizeMemberTabOrder(data),
-    ...(isAdmin ? { contactEmails: normalizeContactEmails(data) } : {}),
+    ...(isAdmin ? {
+      contactEmails: normalizeContactEmails(data),
+      alphaEmails: Array.isArray(data?.alphaEmails) ? data.alphaEmails : [],
+    } : {}),
   }
 }
 

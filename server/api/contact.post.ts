@@ -2,6 +2,7 @@ import { getFirestoreConfig, getAccessToken, getFirestoreDoc, setFirestoreDoc, p
 import { sendEmail, escapeHtml, nettoyerSujet } from '../utils/send-email'
 import { fetchWithTimeout } from '../utils/http'
 import { placesAlpha } from '../utils/alpha-places'
+import { destinatairesNotification } from '../../utils/destinatairesFormulaires.js'
 
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
 // Note: in-memory rate limiting is best-effort on serverless (Cloudflare Pages).
@@ -230,13 +231,8 @@ async function enregistrer(event, body) {
       })
       if (settingsResponse.ok) {
         const settingsDoc = await settingsResponse.json()
-        const multiField = settingsDoc.fields?.contactEmails?.arrayValue?.values
-        const legacyField = settingsDoc.fields?.contactEmail?.stringValue
-        if (multiField?.length) {
-          contactEmails = multiField.map((v: any) => v.stringValue).filter(Boolean)
-        } else if (legacyField) {
-          contactEmails = [legacyField]
-        }
+        // Inscription Alpha : contacts + « Emails en plus pour les inscriptions Alpha ».
+        contactEmails = destinatairesNotification(parseFirestoreDoc(settingsDoc), estInscription)
       }
     } catch (e) {
       console.error('Could not fetch settings, using fallback:', e)

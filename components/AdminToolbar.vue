@@ -1005,6 +1005,16 @@
                         <p class="settings-hint">Un ou plusieurs emails, séparés par une virgule ou un retour à la ligne. Chacun recevra les messages du formulaire de contact.</p>
                     </div>
                     <div class="settings-field">
+                        <label>Emails en plus pour les inscriptions Alpha</label>
+                        <textarea
+                            v-model="alphaEmailsText"
+                            rows="2"
+                            placeholder="responsable-alpha@example.com"
+                            class="settings-input settings-textarea"
+                        ></textarea>
+                        <p class="settings-hint">Facultatif. Ces adresses reçoivent les inscriptions au Parcours Alpha, en plus des emails ci-dessus (pas les autres messages de contact).</p>
+                    </div>
+                    <div class="settings-field">
                         <label>Adresse de la page de dons</label>
                         <div class="settings-adresse-dons">
                             <span class="settings-adresse-prefixe">/</span>
@@ -1885,6 +1895,7 @@ async function enregistrerSalleVR() {
   }
 }
 const contactEmailsText = ref('')
+const alphaEmailsText = ref('')
 const socialLinksForm = ref([])
 const etatEmail = ref(null)
 const testEmail = ref(null)
@@ -2002,6 +2013,7 @@ async function loadSettings() {
     settingsForm.value = { hideEventsPageIfEmpty: data.hideEventsPageIfEmpty === true, espaceMembre: data.espaceMembre === true, logoEnTete: data.logoEnTete === 'complet' ? 'complet' : 'symbole' }
     adresseDonsForm.value = data.adresseDons || 'dons'
     contactEmailsText.value = (data.contactEmails || []).join(', ')
+    alphaEmailsText.value = (data.alphaEmails || []).join(', ')
     socialLinksForm.value = Array.isArray(data.socialLinks) ? data.socialLinks.map(l => ({ ...l })) : []
     memberTabOrderForm.value = Array.isArray(data.memberTabOrder) && data.memberTabOrder.length === 3
       ? [...data.memberTabOrder]
@@ -2067,13 +2079,17 @@ async function saveSettings() {
     showToast('Au moins un email est requis', 'toast-error')
     return
   }
+  const alphaEmails = alphaEmailsText.value
+    .split(/[,;\n]/)
+    .map(e => e.trim())
+    .filter(Boolean)
   settingsSaving.value = true
   try {
     const token = await getFirebaseToken()
     const res = await fetch('/api/settings', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ ...settingsForm.value, adresseDons: adresseDonsForm.value.trim(), contactEmails, socialLinks: socialLinksForm.value, memberTabOrder: memberTabOrderForm.value }),
+      body: JSON.stringify({ ...settingsForm.value, adresseDons: adresseDonsForm.value.trim(), contactEmails, alphaEmails, socialLinks: socialLinksForm.value, memberTabOrder: memberTabOrderForm.value }),
     })
     if (!res.ok) {
       const body = await res.json().catch(() => null)

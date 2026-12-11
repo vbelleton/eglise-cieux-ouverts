@@ -1,6 +1,7 @@
 import { adresseDonsCourante, normaliserAdresseDons, plannifierDeplacement, adresseOccupee } from '../../../utils/adresseDons.js'
 import { getFirestoreConfig, getAccessToken, getFirestoreDoc, setFirestoreDoc, parseFirestoreDoc } from '../../utils/firebase'
 import { requireAdmin } from '../../utils/firebase-admin'
+import { listeEmails, emailInvalide } from '../../../utils/destinatairesFormulaires.js'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -77,6 +78,13 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, message: `Email invalide : ${invalid}` })
   }
 
+  // Facultatif : adresses qui reçoivent en plus les inscriptions au Parcours Alpha.
+  const alphaEmails = listeEmails(body?.alphaEmails)
+  const alphaInvalide = emailInvalide(alphaEmails)
+  if (alphaInvalide) {
+    throw createError({ statusCode: 400, message: `Email invalide (inscriptions Alpha) : ${alphaInvalide}` })
+  }
+
   const hideEventsPageIfEmpty = body?.hideEventsPageIfEmpty === true // par défaut false (toujours visible)
   const espaceMembre = body?.espaceMembre === true // par défaut false (espace membre masqué)
   const socialLinks = parseSocialLinks(body)
@@ -95,7 +103,7 @@ export default defineEventHandler(async (event) => {
       await setPageDoc(cible, nouveauDoc)
       await setPageDoc(actuelle, ancienDoc)
     }
-    setSettings({ contactEmails, hideEventsPageIfEmpty, espaceMembre, socialLinks, memberTabOrder, logoEnTete, adresseDons: cible })
+    setSettings({ contactEmails, alphaEmails, hideEventsPageIfEmpty, espaceMembre, socialLinks, memberTabOrder, logoEnTete, adresseDons: cible })
     const { getMenuMock, setMenuMock } = await import('../../utils/firestore-mock.js')
     await setMenuMock({ ...getMenuMock(), logoEnTete })
     return { ok: true }
@@ -133,6 +141,7 @@ export default defineEventHandler(async (event) => {
     await setFirestoreDoc(config.projectId, accessToken, 'settings', 'config', {
       adresseDons: cible,
       contactEmails: contactEmails,
+      alphaEmails: alphaEmails,
       hideEventsPageIfEmpty: hideEventsPageIfEmpty,
       espaceMembre: espaceMembre,
       socialLinks: socialLinks,

@@ -27,6 +27,7 @@ test.describe('/api/settings — confidentialité des emails de contact', () => 
 
     const data = await res.json()
     expect(data.contactEmails).toBeUndefined()
+    expect(data.alphaEmails).toBeUndefined()
 
     // Le reste doit rester servi tel quel : les vitrines en dépendent, et un
     // anonyme doit recevoir 200, pas 401.
@@ -44,6 +45,24 @@ test.describe('/api/settings — confidentialité des emails de contact', () => 
     const data = await res.json()
     expect(Array.isArray(data.contactEmails)).toBe(true)
     expect(data.contactEmails.length).toBeGreaterThan(0)
+    expect(Array.isArray(data.alphaEmails)).toBe(true)
+  })
+
+  test('les emails en plus pour les inscriptions Alpha sont enregistrés et relus par un admin seulement', async ({ request }) => {
+    const auth = { Authorization: `Bearer ${ADMIN_TOKEN}` }
+    const put = await request.put('/api/settings', {
+      headers: auth,
+      data: { contactEmails: ['contact@tests.fr'], alphaEmails: 'Alpha@Tests.fr, alpha@tests.fr' },
+    })
+    expect(put.ok()).toBe(true)
+    expect((await (await request.get('/api/settings', { headers: auth })).json()).alphaEmails).toEqual(['alpha@tests.fr'])
+    expect((await (await request.get('/api/settings')).json()).alphaEmails).toBeUndefined()
+
+    const invalide = await request.put('/api/settings', {
+      headers: auth,
+      data: { contactEmails: ['contact@tests.fr'], alphaEmails: ['pas-un-email'] },
+    })
+    expect(invalide.status()).toBe(400)
   })
 
   test('un jeton invalide est traité comme un anonyme, sans échouer', async ({ request }) => {

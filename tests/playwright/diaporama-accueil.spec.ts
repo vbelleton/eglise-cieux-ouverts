@@ -189,7 +189,10 @@ test.describe('Diaporama aligné sur l\'agenda', () => {
     await page.route('**/api/church-events**', (route) => route.fulfill({
       json: [
         fiche({ id: 40, title: 'Concert de louange 🎶', start_date: jour(3), start_time: '18:00', image_url: '/images/slides/ecole-du-disciple-janvier.jpg' }),
-        fiche({ id: 41, title: 'Réunion de prières', start_date: jour(-6), start_time: '19:30', repeat_period: 'week', image_url: '/images/slides/noel-2026-12-13.jpg' }),
+        // Affiche datée de la première séance (passée) : jamais celle de la
+        // prochaine, donc écartée. Une date fixe (« noel-2026-12-13 ») faisait
+        // échouer le test la veille de ce jour-là, quand elle tombait pile sur la séance suivante.
+        fiche({ id: 41, title: 'Réunion de prières', start_date: jour(-6), start_time: '19:30', repeat_period: 'week', image_url: `/images/slides/noel-${jour(-6)}.jpg` }),
       ],
     }))
     await page.goto('/')

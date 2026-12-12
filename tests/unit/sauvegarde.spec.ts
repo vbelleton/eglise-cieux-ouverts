@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import {
   etapeSauvegarde, exporterSauvegarde, listeSauvegardes, sauvegardeEnCours,
-  GARDER, TAILLE_PAGE, LOT_SOUS_COLLECTIONS, ABANDON_MS, INTERVALLE_AUTO_MS,
+  GARDER, TAILLE_PAGE, LOT_SOUS_COLLECTIONS, ABANDON_MS, INTERVALLE_AUTO_MS, putAvecReprise,
   type Coffre, type SourceFirestore,
 } from '../../server/utils/sauvegarde'
 
@@ -158,4 +158,25 @@ test('export : collection vide et sauvegarde inconnue', async () => {
   const { r } = await jusquauBout(c, s, { force: true })
   expect(JSON.parse((await exporterSauvegarde(c, r.id!))!).collections.vide).toEqual([{}])
   expect(await exporterSauvegarde(c, '2000-01-01T00-00-00')).toBeNull()
+})
+
+test.describe('putAvecReprise (limite KV : une écriture par seconde par clé)', () => {
+  test('réessaie après un 429 puis réussit', async () => {
+    let appels = 0
+    const kv = { async put() { if (++appels < 3) throw new Error('KV PUT failed: 429 Too Many Requests') } }
+    await putAvecReprise(kv, 'k', 'v', { attenteMs: 1 })
+    expect(appels).toBe(3)
+  })
+  test('abandonne après le nombre d’essais', async () => {
+    let appels = 0
+    const kv = { async put() { appels++; throw new Error('KV PUT failed: 429 Too Many Requests') } }
+    await expect(putAvecReprise(kv, 'k', 'v', { essais: 3, attenteMs: 1 })).rejects.toThrow(/429/)
+    expect(appels).toBe(3)
+  })
+  test('ne réessaie pas une autre erreur', async () => {
+    let appels = 0
+    const kv = { async put() { appels++; throw new Error('KV PUT failed: 500') } }
+    await expect(putAvecReprise(kv, 'k', 'v', { attenteMs: 1 })).rejects.toThrow(/500/)
+    expect(appels).toBe(1)
+  })
 })

@@ -83,6 +83,9 @@ async function sauvegarder() {
         return
       }
       progression.value = `${r.documents} documents`
+      // KV : une écriture par seconde au plus sur une même clé (l'état de la
+      // sauvegarde en cours est réécrit à chaque étape).
+      await new Promise(res => setTimeout(res, 1100))
     }
     throw new Error('la sauvegarde ne se termine pas')
   } catch (e) {

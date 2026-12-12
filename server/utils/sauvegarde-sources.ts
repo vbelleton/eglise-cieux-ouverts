@@ -4,7 +4,7 @@
 import { getFirestoreConfig, getAccessToken } from './firebase'
 import { fetchWithTimeout } from './http'
 import type { Coffre, SourceFirestore, PageDocuments } from './sauvegarde'
-import { TAILLE_PAGE } from './sauvegarde'
+import { TAILLE_PAGE, putAvecReprise } from './sauvegarde'
 
 const enTest = () => process.env.PW_TEST === '1' || process.env.NODE_ENV === 'test'
 
@@ -24,7 +24,7 @@ export function getCoffre(event: any): Coffre {
   }
   return {
     get: (cle) => kv.get(cle, 'text'),
-    put: (cle, valeur) => kv.put(cle, valeur),
+    put: (cle, valeur) => putAvecReprise(kv, cle, valeur),
     delete: (cle) => kv.delete(cle),
   }
 }

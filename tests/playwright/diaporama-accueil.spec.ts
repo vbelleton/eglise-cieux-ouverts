@@ -210,14 +210,18 @@ test.describe('Diaporama aligné sur l\'agenda', () => {
   }
   const fiche = (o: any) => ({ status: 'active', color: '', exceptions: [], ...o })
 
-  async function seedAvec(request: any, items: any[], autres: Record<string, any> = {}) {
+  async function seedAvec(request: any, items: any[], props: Record<string, any> = {}) {
     await resetMock(request)
-    const bloc = { ...DIAPORAMA, props: { ...DIAPORAMA.props, ...autres, items } }
+    const bloc = { ...DIAPORAMA, props: { ...DIAPORAMA.props, ...props, items } }
     const res = await request.put('/api/pages/accueil', { data: { blocks: [bloc] } })
     expect(res.ok()).toBe(true)
   }
 
   test('les prochains événements à affiche s\'ajoutent d\'eux-mêmes, avec date et heure de l\'agenda', async ({ page, request }) => {
+    // Réglage « réunions de chaque semaine » coupé : la réunion hebdomadaire
+    // est exclue par ce réglage, pas par hasard. (Avant, elle ne l'était que
+    // parce que la date de son image, noel-2026-12-13, différait de sa séance ;
+    // le 12/12/2026, sa prochaine séance tombait le 13 et le test cassait.)
     await seedAvec(request, [{ image: '/images/slides/librairie-ephemere.jpg', alt: 'Librairie', fin: '' }], { agendaHebdo: false })
     await page.route('**/api/church-events**', (route) => route.fulfill({
       json: [
@@ -228,8 +232,7 @@ test.describe('Diaporama aligné sur l\'agenda', () => {
     await page.goto('/')
     const bloc = page.locator('.block-diaporama')
     await expect(bloc.locator('.dia-slide')).toHaveCount(2, { timeout: 15000 })
-    // Hebdomadaire exclue (réglage « réunions de chaque semaine » coupé, il est
-    // actif par défaut depuis le 04/12) ; l'événement ponctuel arrive avant l'affiche sans date.
+    // Hebdomadaire exclue ; l'événement ponctuel arrive avant l'affiche sans date.
     const legende = bloc.locator('.dia-slide').first().locator('.dia-legende')
     await expect(legende).toContainText('Concert de louange')
     await expect(legende).toContainText('18 h')

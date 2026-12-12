@@ -8,8 +8,15 @@
 :root {
   color-scheme: light only;
 
-  --font-body: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
-  --font-heading: 'Playfair Display', serif;
+  /* Polices système, telles que le site s'affiche depuis toujours : Nunito et
+     Playfair Display étaient nommées ici sans jamais être chargées (aucun
+     @font-face), donc ignorées par les navigateurs des visiteurs — mais
+     utilisées sur un appareil où elles sont installées, d'où un rendu qui
+     changeait d'un appareil à l'autre. Les charger changerait l'allure du site
+     (choix de Victor : garder l'apparence actuelle). Elles restent proposées
+     par champ dans l'admin (utils/fonts.js, chargées à la demande). */
+  --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  --font-heading: serif;
 
   --primary-blue: #064886;
   --primary-pink: #d97777;

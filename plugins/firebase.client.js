@@ -1,5 +1,4 @@
 import { initializeApp } from 'firebase/app'
-import { getFirestore } from 'firebase/firestore'
 import { getAuth } from 'firebase/auth'
 
 export default defineNuxtPlugin((nuxtApp) => {
@@ -26,7 +25,6 @@ export default defineNuxtPlugin((nuxtApp) => {
 
     return {
       provide: {
-        db: null,
         ...(nuxtApp.$auth ? {} : { auth: mockAuthWrapper }),
       },
     }
@@ -43,7 +41,6 @@ export default defineNuxtPlugin((nuxtApp) => {
 
   try {
     const app = initializeApp(firebaseConfig)
-    const db = getFirestore(app)
     const auth = getAuth(app)
 
     // auth.onAuthStateChanged existe déjà nativement sur le SDK Firebase (méthode
@@ -55,7 +52,6 @@ export default defineNuxtPlugin((nuxtApp) => {
 
     return {
       provide: {
-        db,
         ...(nuxtApp.$auth ? {} : { auth }),
       },
     }
@@ -73,7 +69,6 @@ export default defineNuxtPlugin((nuxtApp) => {
     }
     return {
       provide: {
-        db: null,
         ...(nuxtApp.$auth ? {} : { auth: mockAuthWrapper }),
       },
     }

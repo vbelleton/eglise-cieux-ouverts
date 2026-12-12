@@ -10,6 +10,7 @@
 import { readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { VERSIONS_WEBP } from '../utils/imagesWebp.js'
 
 const racine = join(dirname(fileURLToPath(import.meta.url)), '..')
 const publicDir = join(racine, 'public')
@@ -26,6 +27,8 @@ export function listerImagesDuSite() {
   return parcourir(publicDir)
     .map(f => '/' + relative(publicDir, f).split('\\').join('/'))
     .filter(f => EXT.test(f) && !/^\/favicon/.test(f) && !/^\/test-/.test(f) && !/^\/affiches\/modeles\//.test(f) && !/^\/demarrage\//.test(f))
+    // Versions WebP d'images existantes (utils/imagesWebp.js) : doublons.
+    .filter(f => !VERSIONS_WEBP.has(f))
     // Pages du magazine : gérées par scripts/ajouter-magazine.mjs, pas des
     // images à réutiliser dans les blocs.
     .filter(f => !f.startsWith('/magazines/'))

@@ -8,7 +8,10 @@
             height: height ? height + 'px' : 'auto',
         }"
     >
-        <img :src="image" alt="Hero background" class="hero-bg" data-field-key="image" />
+        <picture class="hero-bg-picture">
+            <source v-if="imageWebp" :srcset="imageWebp" type="image/webp" />
+            <img :src="image" alt="" class="hero-bg" data-field-key="image" />
+        </picture>
         <div
             v-if="overlay"
             class="hero-overlay"
@@ -49,6 +52,7 @@
 <script setup>
 import { ref, computed } from "vue";
 import { fieldFontStyle } from "~/utils/fonts.js";
+import { versionWebp } from "~/utils/imagesWebp.js";
 
 defineOptions({ inheritAttrs: false });
 
@@ -78,6 +82,9 @@ useHead(() => ({
         ? [{ rel: "preload", as: "image", href: props.nameImage, fetchpriority: "high", tagPriority: "critical" }]
         : [],
 }));
+
+// Version WebP de l'image de fond quand elle existe (utils/imagesWebp.js).
+const imageWebp = computed(() => versionWebp(props.image));
 
 const imgError = ref(false);
 function onImgError() {

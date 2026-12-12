@@ -34,6 +34,11 @@ jobs:
         # nouvelles tentatives d'apt (plus de 10 min, de quoi dépasser le délai du job).
         run: timeout 180 npx playwright install --with-deps chromium || npx playwright install chromium
 
+      # Tests unitaires et schema-driven : garde-fous (sanitize, fetch-timeout,
+      # listeners, textes administrables…) qui ne tournaient pas ici avant.
+      - name: Run unit and schema-driven tests
+        run: npx playwright test --config=playwright.unit.config.ts --reporter=line --trace off
+
       - name: Run E2E tests
         run: npx playwright test --reporter=line
 

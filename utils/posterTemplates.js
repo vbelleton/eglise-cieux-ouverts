@@ -18,11 +18,11 @@
 // décrire ses zones ci-dessous (voir FEATURES.md, « Affiches d'agenda »).
 
 export const POLICES_AFFICHES = [
-  { famille: 'DM Sans Affiche', fichier: '/fonts/affiches/dm-sans-700.ttf', graisse: '700' },
-  { famille: 'Lexend Affiche', fichier: '/fonts/affiches/lexend-800.ttf', graisse: '800' },
-  { famille: 'Bebas Affiche', fichier: '/fonts/affiches/bebas-neue-400.ttf', graisse: '400' },
-  { famille: 'Montserrat Affiche', fichier: '/fonts/affiches/montserrat-400.ttf', graisse: '400' },
-  { famille: 'Crimson Affiche', fichier: '/fonts/affiches/crimson-pro-400.ttf', graisse: '400' },
+  { famille: 'DM Sans Affiche', fichier: '/fonts/affiches/dm-sans-700.woff2', graisse: '700' },
+  { famille: 'Lexend Affiche', fichier: '/fonts/affiches/lexend-800.woff2', graisse: '800' },
+  { famille: 'Bebas Affiche', fichier: '/fonts/affiches/bebas-neue-400.woff2', graisse: '400' },
+  { famille: 'Montserrat Affiche', fichier: '/fonts/affiches/montserrat-400.woff2', graisse: '400' },
+  { famille: 'Crimson Affiche', fichier: '/fonts/affiches/crimson-pro-400.woff2', graisse: '400' },
 ]
 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']

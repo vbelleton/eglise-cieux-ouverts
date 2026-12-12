@@ -94,6 +94,8 @@
   cache-control: public, max-age=2592000
 /foule-croix.png
   cache-control: public, max-age=2592000
+/foule-croix.webp
+  cache-control: public, max-age=2592000
 /hero.jpg
   cache-control: public, max-age=2592000
 /hero-foule.png

@@ -159,6 +159,7 @@
 import { ref, computed, watch, nextTick, onMounted, onUnmounted, inject } from "vue";
 import MenuEditor from "~/components/editor/MenuEditor.vue";
 import { prechargerPage } from "~/utils/pageApiCache.js";
+import { versionWebp } from "~/utils/imagesWebp.js";
 
 // Le contenu de la page visée part dès que l'intention se dessine (survol,
 // focus clavier, doigt posé) : au clic, il est en général déjà arrivé et la
@@ -360,7 +361,8 @@ const navItems = computed(() => {
 });
 const menuBgStyle = computed(() => {
     const img = menuBgImage.value || "/foule-croix.png";
-    return { backgroundImage: `url("${img}")` };
+    // WebP lu par tous les navigateurs actuels (Safari 14 et plus).
+    return { backgroundImage: `url("${versionWebp(img) || img}")` };
 });
 
 function onNavClick(e, item) {

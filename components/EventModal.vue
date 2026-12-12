@@ -12,7 +12,7 @@
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, watch, ref, nextTick } from 'vue'
+import { onUnmounted, watch, ref, nextTick } from 'vue'
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   title: { type: String, default: '' },
@@ -30,32 +30,40 @@ const close = () => {
 const onKey = (e) => { if (e.key === 'Escape') close() }
 
 let _previousActive = null
-watch(() => props.modelValue, async (open) => {
-  if (open) {
-    try { _previousActive = document.activeElement } catch (e) { _previousActive = null }
-    document.body.style.overflow = 'hidden'
-    try { document.body.classList.add('modal-open') } catch (e) { console.warn("EventModal: could not add modal-open class", e); }
-    await nextTick()
-    if (content.value && typeof content.value.focus === 'function') {
-      content.value.focus()
-      try { content.value.scrollIntoView({ block: 'center', behavior: 'auto' }) } catch (e) { console.warn("EventModal: scrollIntoView failed", e); }
-    }
-    window.addEventListener('keydown', onKey)
-  } else {
-    if (_previousActive && typeof _previousActive.focus === 'function') {
-      try { _previousActive.focus() } catch (e) { console.warn("EventModal: could not restore focus", e); }
-    }
-    _previousActive = null
-    document.body.style.overflow = ''
-    try { document.body.classList.remove('modal-open') } catch (e) { console.warn("EventModal: could not remove modal-open class", e); }
-    window.removeEventListener('keydown', onKey)
+let _ouverte = false
+
+// L'agenda monte cette fenêtre déjà ouverte (v-if + modelValue à true) : un
+// watch simple ne se déclenchait jamais, donc ni focus dans la fenêtre, ni
+// Échap, ni retour du focus. D'où `immediate` et le nettoyage au démontage.
+async function ouvrir() {
+  if (_ouverte || typeof document === 'undefined') return
+  _ouverte = true
+  try { _previousActive = document.activeElement } catch (e) { _previousActive = null }
+  document.body.style.overflow = 'hidden'
+  try { document.body.classList.add('modal-open') } catch (e) { console.warn("EventModal: could not add modal-open class", e); }
+  window.addEventListener('keydown', onKey)
+  await nextTick()
+  if (content.value && typeof content.value.focus === 'function') {
+    content.value.focus()
+    try { content.value.scrollIntoView({ block: 'center', behavior: 'auto' }) } catch (e) { console.warn("EventModal: scrollIntoView failed", e); }
   }
-})
-onUnmounted(() => {
+}
+
+function refermer() {
+  if (!_ouverte) return
+  _ouverte = false
   window.removeEventListener('keydown', onKey)
   document.body.style.overflow = ''
-  try { document.body.classList.remove('modal-open') } catch (e) { console.warn("EventModal: could not remove modal-open class on unmount", e); }
-})
+  try { document.body.classList.remove('modal-open') } catch (e) { console.warn("EventModal: could not remove modal-open class", e); }
+  const el = _previousActive
+  _previousActive = null
+  if (el && typeof el.focus === 'function' && document.contains(el)) {
+    try { el.focus() } catch (e) { console.warn("EventModal: could not restore focus", e); }
+  }
+}
+
+watch(() => props.modelValue, (open) => { if (open) ouvrir(); else refermer() }, { immediate: true })
+onUnmounted(refermer)
 </script>
 
 <style scoped>

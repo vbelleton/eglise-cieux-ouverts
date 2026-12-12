@@ -9,6 +9,7 @@
     :aria-label="title || regionLabel"
     @mouseenter="survol = true"
     @mouseleave="survol = false"
+    @touchstart.passive="onToucher"
     @focusin="focusDedans = true"
     @focusout="onFocusOut"
   >
@@ -458,7 +459,7 @@ function montrerMiniActive() {
 watch(position, montrerMiniActive)
 
 // ─── Défilement automatique ──────────────────────────────────────────────
-// Arrêté : au survol, quand le clavier est dans le diaporama, onglet caché,
+// Arrêté : au survol, au toucher (téléphone), quand le clavier est dans le diaporama, onglet caché,
 // en admin, et d'office si le visiteur a demandé moins d'animations
 // (le bouton lecture reste disponible). Le bouton pause l'arrête pour de bon.
 const pauseVisiteur = ref(false)
@@ -490,6 +491,15 @@ function relancerMinuteur() {
 
 function basculerPause() {
   pauseVisiteur.value = !pauseVisiteur.value
+}
+
+// Téléphone : dès que le visiteur touche le diaporama (pour lire une affiche,
+// la faire glisser…), il s'arrête pour de bon, comme avec le bouton pause —
+// qui affiche alors « lecture » pour relancer. Le bouton lui-même est exclu :
+// sinon toucher « pause » arrêtait puis relançait aussitôt.
+function onToucher(e) {
+  if (e.target?.closest?.('.dia-pause')) return
+  pauseVisiteur.value = true
 }
 
 function onFocusOut(e) {
@@ -727,6 +737,11 @@ onUnmounted(() => {
   opacity: 0.35;
 }
 .dia-point-actif { opacity: 1; }
+/* Écran tactile : zone de 34 px autour du même point de 10 px (44 px d'un
+   point à l'autre avec l'écart), le dessin ne change pas. */
+@media (pointer: coarse) {
+  .dia-point { border-width: 12px; }
+}
 .dia-point:focus-visible { outline: 2px solid currentColor; }
 
 /* ─── Mosaïque ─── */

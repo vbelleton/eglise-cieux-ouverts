@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { buildEventList, expandRecurring, isoDay, lastDay, isPast, estTermine, agendaDe, cleEvenement, numeroSession, titreSansSession, sansDoublons, regrouperCartes, libelleRecurrence, fusionnerRecurrences } from '../../utils/churchEvents.js'
+import { buildEventList, expandRecurring, isoDay, lastDay, isPast, estTermine, agendaDe, cleEvenement, numeroSession, titreSansSession, sansDoublons, regrouperCartes, libelleRecurrence, fusionnerRecurrences, couleurLisible } from '../../utils/churchEvents.js'
 
 // Le site est consulté en France : les bugs de jour décalé n'apparaissent
 // qu'avec un fuseau en avance sur UTC. Node relit TZ à chaque changement.
@@ -255,5 +255,33 @@ test.describe('utils/churchEvents — toutes les N semaines', () => {
     expect(libelleRecurrence({ repeat_period: 'nweeks:4:4' })).toBe('un jeudi sur quatre')
     expect(libelleRecurrence({ repeat_period: 'nweeks:3:2,4' })).toBe('un mardi et jeudi sur trois')
     expect(libelleRecurrence({ repeat_period: 'nweeks:8:', debutSerie: '2026-12-17' })).toBe('un jeudi sur 8')
+  })
+})
+
+test.describe('couleurLisible : texte blanc sur la couleur d\'un événement', () => {
+  const contraste = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+    })
+    return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05)
+  }
+
+  test('une couleur déjà lisible reste celle choisie dans l\'admin', () => {
+    expect(couleurLisible('#e11d2e')).toBe('#e11d2e')
+    expect(couleurLisible('#7C3AED')).toBe('#7c3aed')
+  })
+
+  test('les couleurs claires de la palette sont foncées jusqu\'à 4,5:1', () => {
+    for (const c of ['#0284c7', '#d97706', '#059669', '#fbd89d']) {
+      const l = couleurLisible(c)!
+      expect(l).not.toBe(c)
+      expect(contraste(l)).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  test('une valeur qui n\'est pas une couleur stricte est ignorée', () => {
+    expect(couleurLisible('red;background:url(x)')).toBeNull()
+    expect(couleurLisible('')).toBeNull()
   })
 })

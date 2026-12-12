@@ -141,7 +141,6 @@ const visibilityClasses = computed(() => ({
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  opacity: 0.7;
 }
 .virement-valeur {
   margin: 6px 0 0;

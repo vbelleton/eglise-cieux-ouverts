@@ -141,6 +141,43 @@ test.describe('Diaporama d\'affiches en page d\'accueil', () => {
     expect(await positionPiste(page)).toBe(avant)
   })
 
+  test('téléphone : s\'arrête dès qu\'on le touche, le bouton lecture le relance', async ({ browser }) => {
+    const ctx = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+    await ctx.route('**/api/church-events**', (route) => route.fulfill({ json: [] }))
+    const page = await ctx.newPage()
+    await page.goto('/')
+    await expect(page.locator('.block-diaporama')).toBeVisible({ timeout: 15000 })
+    // Toucher répété jusqu'à l'hydratation (avant, aucun écouteur n'est posé).
+    await expect(async () => {
+      await page.locator('.dia-piste').dispatchEvent('touchstart')
+      await expect(page.getByRole('button', { name: 'Relancer le diaporama' })).toBeVisible({ timeout: 500 })
+    }).toPass({ timeout: 15000 })
+    const avant = await positionPiste(page)
+    await page.waitForTimeout(4500)
+    expect(await positionPiste(page)).toBe(avant)
+    // Toucher le bouton lui-même le bascule normalement (pas d'arrêt-relance).
+    await page.locator('.dia-pause').tap()
+    await expect(page.getByRole('button', { name: 'Mettre le diaporama en pause' })).toBeVisible()
+    await page.getByRole('button', { name: 'Mettre le diaporama en pause' }).tap()
+    await expect(page.getByRole('button', { name: 'Mettre le diaporama en pause' })).toHaveCount(0)
+    await ctx.close()
+  })
+
+  test('écran tactile : points de 10 px dans une zone d\'au moins 34 px', async ({ browser, request }) => {
+    // Les points n'existent que sans la mosaïque (elle les remplace).
+    await request.put('/api/pages/accueil', { data: { blocks: [{ ...DIAPORAMA, props: { ...DIAPORAMA.props, mosaique: false } }] } })
+    const ctx = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+    await ctx.route('**/api/church-events**', (route) => route.fulfill({ json: [] }))
+    const page = await ctx.newPage()
+    await page.goto('/')
+    const point = page.locator('.dia-point').first()
+    await expect(point).toBeVisible({ timeout: 15000 })
+    const boite = (await point.boundingBox())!
+    expect(boite.width).toBeGreaterThanOrEqual(34)
+    expect(boite.height).toBeGreaterThanOrEqual(34)
+    await ctx.close()
+  })
+
   test('sans JavaScript : affiches rendues, commandes retirées', async ({ browser }) => {
     const ctx = await browser.newContext({ javaScriptEnabled: false })
     const page = await ctx.newPage()

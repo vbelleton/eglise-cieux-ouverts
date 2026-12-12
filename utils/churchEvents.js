@@ -176,6 +176,31 @@ export function couleurEvenement(color) {
   return typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color.trim()) ? color.trim().toLowerCase() : null
 }
 
+// Contraste WCAG entre une couleur #rrggbb et le blanc.
+function contrasteAvecBlanc(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05)
+}
+
+/**
+ * Variante lisible d'une couleur d'événement : texte blanc posé dessus, ou
+ * texte de cette couleur sur fond blanc. Inchangée si elle atteint déjà
+ * 4,5:1 (rouge vif, violet) ; sinon foncée juste assez (bleu eau, or, vert
+ * restaient entre 3,2 et 4,1:1). La couleur d'origine reste celle du liseré.
+ */
+export function couleurLisible(color) {
+  const base = couleurEvenement(color)
+  if (!base) return null
+  let hex = base
+  for (let f = 0.96; contrasteAvecBlanc(hex) < 4.5 && f > 0.3; f -= 0.04) {
+    hex = '#' + [1, 3, 5].map((i) => Math.round(parseInt(base.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join('')
+  }
+  return hex
+}
+
 /**
  * Prochaines occurrences (au plus `maxCount`) d'un événement récurrent à
  * partir de `now`, en s'arrêtant à la fin de série (`lastDay`).

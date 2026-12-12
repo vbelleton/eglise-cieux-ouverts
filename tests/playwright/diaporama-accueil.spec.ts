@@ -141,6 +141,43 @@ test.describe('Diaporama d\'affiches en page d\'accueil', () => {
     expect(await positionPiste(page)).toBe(avant)
   })
 
+  test('téléphone : s\'arrête dès qu\'on le touche, le bouton lecture le relance', async ({ browser }) => {
+    const ctx = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+    await ctx.route('**/api/church-events**', (route) => route.fulfill({ json: [] }))
+    const page = await ctx.newPage()
+    await page.goto('/')
+    await expect(page.locator('.block-diaporama')).toBeVisible({ timeout: 15000 })
+    // Toucher répété jusqu'à l'hydratation (avant, aucun écouteur n'est posé).
+    await expect(async () => {
+      await page.locator('.dia-piste').dispatchEvent('touchstart')
+      await expect(page.getByRole('button', { name: 'Relancer le diaporama' })).toBeVisible({ timeout: 500 })
+    }).toPass({ timeout: 15000 })
+    const avant = await positionPiste(page)
+    await page.waitForTimeout(4500)
+    expect(await positionPiste(page)).toBe(avant)
+    // Toucher le bouton lui-même le bascule normalement (pas d'arrêt-relance).
+    await page.locator('.dia-pause').tap()
+    await expect(page.getByRole('button', { name: 'Mettre le diaporama en pause' })).toBeVisible()
+    await page.getByRole('button', { name: 'Mettre le diaporama en pause' }).tap()
+    await expect(page.getByRole('button', { name: 'Mettre le diaporama en pause' })).toHaveCount(0)
+    await ctx.close()
+  })
+
+  test('écran tactile : points de 10 px dans une zone d\'au moins 34 px', async ({ browser, request }) => {
+    // Les points n'existent que sans la mosaïque (elle les remplace).
+    await request.put('/api/pages/accueil', { data: { blocks: [{ ...DIAPORAMA, props: { ...DIAPORAMA.props, mosaique: false } }] } })
+    const ctx = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+    await ctx.route('**/api/church-events**', (route) => route.fulfill({ json: [] }))
+    const page = await ctx.newPage()
+    await page.goto('/')
+    const point = page.locator('.dia-point').first()
+    await expect(point).toBeVisible({ timeout: 15000 })
+    const boite = (await point.boundingBox())!
+    expect(boite.width).toBeGreaterThanOrEqual(34)
+    expect(boite.height).toBeGreaterThanOrEqual(34)
+    await ctx.close()
+  })
+
   test('sans JavaScript : affiches rendues, commandes retirées', async ({ browser }) => {
     const ctx = await browser.newContext({ javaScriptEnabled: false })
     const page = await ctx.newPage()
@@ -173,15 +210,15 @@ test.describe('Diaporama aligné sur l\'agenda', () => {
   }
   const fiche = (o: any) => ({ status: 'active', color: '', exceptions: [], ...o })
 
-  async function seedAvec(request: any, items: any[]) {
+  async function seedAvec(request: any, items: any[], autres: Record<string, any> = {}) {
     await resetMock(request)
-    const bloc = { ...DIAPORAMA, props: { ...DIAPORAMA.props, items } }
+    const bloc = { ...DIAPORAMA, props: { ...DIAPORAMA.props, ...autres, items } }
     const res = await request.put('/api/pages/accueil', { data: { blocks: [bloc] } })
     expect(res.ok()).toBe(true)
   }
 
   test('les prochains événements à affiche s\'ajoutent d\'eux-mêmes, avec date et heure de l\'agenda', async ({ page, request }) => {
-    await seedAvec(request, [{ image: '/images/slides/librairie-ephemere.jpg', alt: 'Librairie', fin: '' }])
+    await seedAvec(request, [{ image: '/images/slides/librairie-ephemere.jpg', alt: 'Librairie', fin: '' }], { agendaHebdo: false })
     await page.route('**/api/church-events**', (route) => route.fulfill({
       json: [
         fiche({ id: 40, title: 'Concert de louange 🎶', start_date: jour(3), start_time: '18:00', image_url: '/images/slides/ecole-du-disciple-janvier.jpg' }),
@@ -191,7 +228,8 @@ test.describe('Diaporama aligné sur l\'agenda', () => {
     await page.goto('/')
     const bloc = page.locator('.block-diaporama')
     await expect(bloc.locator('.dia-slide')).toHaveCount(2, { timeout: 15000 })
-    // Hebdomadaire exclue ; l'événement ponctuel arrive avant l'affiche sans date.
+    // Hebdomadaire exclue (réglage « réunions de chaque semaine » coupé, il est
+    // actif par défaut depuis le 04/12) ; l'événement ponctuel arrive avant l'affiche sans date.
     const legende = bloc.locator('.dia-slide').first().locator('.dia-legende')
     await expect(legende).toContainText('Concert de louange')
     await expect(legende).toContainText('18 h')

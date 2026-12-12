@@ -1217,6 +1217,7 @@ import { useToast } from '~/composables/useToast'
 import { useMessagesContact } from '~/composables/useMessagesContact.js'
 import { useDemandesDeveloppeur } from '~/composables/useDemandesDeveloppeur.js'
 import { useHistoriqueVersions } from '~/composables/useHistoriqueVersions.js'
+import { useGestionAdmins } from '~/composables/useGestionAdmins.js'
 
 const { socialLinks: liveSocialLinks, memberTabOrder: liveMemberTabOrder, espaceMembre: liveEspaceMembre, hideEventsPageIfEmpty: liveHideEventsPageIfEmpty, logoEnTete: liveLogoEnTete } = useSiteSettings()
 
@@ -1588,11 +1589,6 @@ const {
     commentDraft, savingComment, activeComment, saveComment, toggleCommentResolved, deleteActiveComment, showComments, allComments, commentsLoading, unresolvedCommentCount, sortedComments, toggleGlobalCommentResolved, deleteGlobalComment, goToComment,
 } = useDemandesDeveloppeur({ props, sidebarBlock, isAdminUser, getFirebaseToken, showToast, confirmer, getBlockLabel, navigateToPage });
 
-// Le rôle n'était chargé qu'à l'ouverture de la modale « Admins » : tant
-// qu'on ne l'avait pas ouverte, currentUserRole valait null et tout ce qui en
-// dépend restait masqué — dont le bouton de suppression et le sélecteur
-// d'attribution du tableau des tâches. On le résout dès l'authentification.
-watch(isAdminUser, (val) => { if (val) loadAdminList() }, { immediate: true })
 
 // ─── Messages de contact (lecture seule, pas de réponse depuis l'admin) ───
 // Logique dans composables/useMessagesContact.js.
@@ -1852,156 +1848,17 @@ const {
 const showAdminManager = ref(false);
 const showEventManager = ref(false);
 const showTaches = ref(false);
-const adminList = ref([]); // [{ email, role }]
-const newAdminEmail = ref('');
-const newAdminRole = ref('editor');
-const addingAdmin = ref(false);
-const removingAdmin = ref(null);
-const changingRole = ref(null);
-const setupMode = ref(false);
-const currentUserRole = ref(null);
+// Logique dans composables/useGestionAdmins.js.
+const {
+    adminList, newAdminEmail, newAdminRole, addingAdmin, removingAdmin, changingRole, setupMode, currentUserRole, loadAdminList, addAdmin, changeAdminRole, removeAdmin, setupFirstAdmin,
+} = useGestionAdmins({ user, isAdminUser, showAdminManager, getFirebaseToken, showToast });
 
-watch(showAdminManager, (show) => {
-    if (show) loadAdminList()
-})
-
-async function loadAdminList() {
-    const token = await getFirebaseToken()
-    if (!token) return
-    try {
-        const res = await fetch('/api/admin/users', {
-            headers: { 'Authorization': `Bearer ${token}` }
-        })
-        if (res.ok) {
-            const data = await res.json()
-            adminList.value = data.users || []
-            setupMode.value = false
-            const mine = adminList.value.find(u => u.email === user.value?.email?.toLowerCase())
-            currentUserRole.value = mine?.role || null
-        } else if (res.status === 404) {
-            setupMode.value = true
-            adminList.value = []
-        } else {
-            adminList.value = []
-            setupMode.value = true
-        }
-    } catch {
-        adminList.value = []
-        setupMode.value = true
-    }
-}
-
-async function addAdmin() {
-    if (!newAdminEmail.value.trim()) return
-    addingAdmin.value = true
-    try {
-        const token = await getFirebaseToken()
-        if (!token) throw new Error('Non authentifié')
-        const res = await fetch('/api/admin/users', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`,
-            },
-            body: JSON.stringify({ email: newAdminEmail.value.trim(), role: newAdminRole.value }),
-        })
-        if (!res.ok) {
-            const err = await res.json().catch(() => ({}))
-            throw new Error(err.message || `HTTP ${res.status}`)
-        }
-        const data = await res.json()
-        adminList.value = data.users || []
-        newAdminEmail.value = ''
-        newAdminRole.value = 'editor'
-    } catch (e) {
-        console.error('[admin] addAdmin failed:', e)
-        showToast("Erreur : " + (e.message || e), 'toast-error')
-    } finally {
-        addingAdmin.value = false
-    }
-}
-
-async function changeAdminRole(email, role) {
-    changingRole.value = email
-    try {
-        const token = await getFirebaseToken()
-        if (!token) throw new Error('Non authentifié')
-        const res = await fetch('/api/admin/users', {
-            method: 'PUT',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`,
-            },
-            body: JSON.stringify({ email, role }),
-        })
-        if (!res.ok) {
-            const err = await res.json().catch(() => ({}))
-            throw new Error(err.message || `HTTP ${res.status}`)
-        }
-        const data = await res.json()
-        adminList.value = data.users || []
-        showToast('Rôle mis à jour', 'toast-success')
-    } catch (e) {
-        console.error('[admin] changeAdminRole failed:', e)
-        showToast("Erreur : " + (e.message || e), 'toast-error')
-        await loadAdminList()
-    } finally {
-        changingRole.value = null
-    }
-}
-
-async function removeAdmin(email) {
-    removingAdmin.value = email
-    try {
-        const token = await getFirebaseToken()
-        if (!token) throw new Error('Non authentifié')
-        const res = await fetch('/api/admin/users', {
-            method: 'DELETE',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`,
-            },
-            body: JSON.stringify({ email }),
-        })
-        if (!res.ok) {
-            const err = await res.json().catch(() => ({}))
-            throw new Error(err.message || `HTTP ${res.status}`)
-        }
-        const data = await res.json()
-        adminList.value = data.users || []
-    } catch (e) {
-        console.error('[admin] removeAdmin failed:', e)
-        showToast("Erreur : " + (e.message || e), 'toast-error')
-    } finally {
-        removingAdmin.value = null
-    }
-}
-
-async function setupFirstAdmin() {
-    try {
-        const token = await getFirebaseToken()
-        if (!token) throw new Error('Non authentifié')
-        const res = await fetch('/api/admin/setup', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`,
-            },
-        })
-        if (!res.ok) {
-            const err = await res.json().catch(() => ({}))
-            throw new Error(err.message || `HTTP ${res.status}`)
-        }
-        showAdminManager.value = false
-        // Re-check admin status
-        isAdminUser.value = true
-        currentUserRole.value = 'admin'
-        showToast("Vous êtes maintenant administrateur !", 'toast-success')
-    } catch (e) {
-        console.error('[admin] setupFirstAdmin failed:', e)
-        showToast("Erreur : " + (e.message || e), 'toast-error')
-    }
-}
+// Le rôle n'était chargé qu'à l'ouverture de la modale « Admins » : tant
+// qu'on ne l'avait pas ouverte, currentUserRole valait null et tout ce qui en
+// dépend restait masqué — dont le bouton de suppression et le sélecteur
+// d'attribution du tableau des tâches. On le résout dès l'authentification.
+// (Après useGestionAdmins : loadAdminList n'existe qu'à partir de là.)
+watch(isAdminUser, (val) => { if (val) loadAdminList() }, { immediate: true })
 
 onMounted(() => {
     unsubscribe = onAuthStateChanged($auth, async (u) => {

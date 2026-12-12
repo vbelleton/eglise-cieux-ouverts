@@ -29,6 +29,9 @@ export function listerImagesDuSite() {
     .filter(f => EXT.test(f) && !/^\/favicon/.test(f) && !/^\/test-/.test(f) && !/^\/affiches\/modeles\//.test(f) && !/^\/demarrage\//.test(f))
     // Versions WebP d'images existantes (utils/imagesWebp.js) : doublons.
     .filter(f => !VERSIONS_WEBP.has(f))
+    // Pages du magazine : gérées par scripts/ajouter-magazine.mjs, pas des
+    // images à réutiliser dans les blocs.
+    .filter(f => !f.startsWith('/magazines/'))
     .sort()
 }
 

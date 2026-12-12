@@ -173,15 +173,19 @@ test.describe('Diaporama aligné sur l\'agenda', () => {
   }
   const fiche = (o: any) => ({ status: 'active', color: '', exceptions: [], ...o })
 
-  async function seedAvec(request: any, items: any[]) {
+  async function seedAvec(request: any, items: any[], props: Record<string, any> = {}) {
     await resetMock(request)
-    const bloc = { ...DIAPORAMA, props: { ...DIAPORAMA.props, items } }
+    const bloc = { ...DIAPORAMA, props: { ...DIAPORAMA.props, ...props, items } }
     const res = await request.put('/api/pages/accueil', { data: { blocks: [bloc] } })
     expect(res.ok()).toBe(true)
   }
 
   test('les prochains événements à affiche s\'ajoutent d\'eux-mêmes, avec date et heure de l\'agenda', async ({ page, request }) => {
-    await seedAvec(request, [{ image: '/images/slides/librairie-ephemere.jpg', alt: 'Librairie', fin: '' }])
+    // Réglage « réunions de chaque semaine » coupé : la réunion hebdomadaire
+    // est exclue par ce réglage, pas par hasard. (Avant, elle ne l'était que
+    // parce que la date de son image, noel-2026-12-13, différait de sa séance ;
+    // le 12/12/2026, sa prochaine séance tombait le 13 et le test cassait.)
+    await seedAvec(request, [{ image: '/images/slides/librairie-ephemere.jpg', alt: 'Librairie', fin: '' }], { agendaHebdo: false })
     await page.route('**/api/church-events**', (route) => route.fulfill({
       json: [
         fiche({ id: 40, title: 'Concert de louange 🎶', start_date: jour(3), start_time: '18:00', image_url: '/images/slides/ecole-du-disciple-janvier.jpg' }),

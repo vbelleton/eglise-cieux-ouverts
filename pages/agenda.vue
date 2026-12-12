@@ -14,7 +14,7 @@
           <button class="nav-btn" aria-label="Période suivante" @click="next">&#8250;</button>
         </template>
         <div class="view-toggle">
-          <button v-for="v in VUES" :key="v.id" class="view-btn" :class="{ active: currentView === v.id }" :title="v.aide" @click="currentView = v.id">{{ v.libelle }}</button>
+          <button v-for="v in VUES" :key="v.id" class="view-btn" :class="{ active: currentView === v.id }" :aria-pressed="currentView === v.id" :title="v.aide" @click="currentView = v.id">{{ v.libelle }}</button>
         </div>
       </div>
       <!-- Ce que montre la vue choisie : « Ordre du jour » ou « Cartes » ne
@@ -35,7 +35,8 @@
             >
               <span class="day-number" :class="{ today: isToday(day) }">{{ day }}</span>
               <div class="day-events">
-<span
+<button
+  type="button"
   v-for="evt in getDayEvents(day)"
   :key="evt.id"
   class="event-pill"
@@ -43,7 +44,7 @@
   :style="styleSpecial(evt)"
   :title="evt.titre"
   @click.stop="openEventModal(evt)"
->{{ isMine(evt) ? '⭐ ' : '' }}{{ evt.emoji || '•' }} {{ evt.titre }}</span>
+>{{ isMine(evt) ? '⭐ ' : '' }}{{ evt.emoji || '•' }} {{ evt.titre }}</button>
               </div>
             </div>
           </div>
@@ -62,7 +63,8 @@
             >
               <span class="day-number" :class="{ today: isToday(day.day) }">{{ day.day }}</span>
               <div class="day-events">
-<span
+<button
+  type="button"
   v-for="evt in day.events"
   :key="evt.id"
   class="event-pill"
@@ -70,7 +72,7 @@
   :style="styleSpecial(evt)"
   :title="evt.titre"
   @click.stop="openEventModal(evt)"
->{{ isMine(evt) ? '⭐ ' : '' }}{{ evt.emoji || '•' }} {{ evt.titre }}</span>
+>{{ isMine(evt) ? '⭐ ' : '' }}{{ evt.emoji || '•' }} {{ evt.titre }}</button>
               </div>
             </div>
           </div>
@@ -90,6 +92,7 @@
     <!-- Cartes / Ordre du jour -->
     <section class="events-list-section" v-if="vuePrete && !loading && (currentView === 'cards' || currentView === 'next' || currentView === 'agenda')">
       <div class="events-list-inner">
+        <h2 class="sr-only">{{ vueActive.libelle }}</h2>
         <div v-if="currentView === 'next'" class="next-events">
           <div v-for="(g, i) in nextEvents" :key="i" class="next-event" @click="openEventModal(g.events[0])">
             <div class="next-event-date">
@@ -98,7 +101,7 @@
             </div>
             <div class="next-event-body">
               <div v-for="evt in g.events" :key="evt.id" class="next-event-item" :class="{ 'event-special': evt.couleur }" :style="styleSpecial(evt)">
-                <strong>{{ evt.titre }}</strong>
+                <strong><button type="button" class="titre-bouton" @click.stop="openEventModal(evt)">{{ evt.titre }}</button></strong>
                 <span class="next-event-meta">
                   <span v-if="evt.heure">🕙 {{ evt.heure }}</span>
                   <span v-if="evt.lieu">📍 {{ evt.lieu }}</span>
@@ -153,7 +156,7 @@
         <span class="badge-day">{{ formatDay(carte.evt.date) }}</span>
         <span class="badge-month">{{ formatMonth(carte.evt.date) }}</span>
       </div>
-      <h3 class="event-title">{{ carte.titre }}</h3>
+      <h3 class="event-title"><button type="button" class="titre-bouton" @click.stop="openCarte(carte)">{{ carte.titre }}</button></h3>
     </div>
     <div class="event-meta">
       <span v-if="carte.evt.heure">🕙 {{ carte.evt.heure }}</span>
@@ -185,7 +188,7 @@
   <div v-for="c in group.cartes" :key="c.cle" class="agenda-event" :class="{ 'event-mine': isMine(c.evt), 'event-special': c.evt.couleur }" :style="styleSpecial(c.evt)" @click="openCarte(c)" style="cursor:pointer">
     <span class="agenda-time">{{ c.evt.heure || '—' }}</span>
     <div class="agenda-event-body">
-      <strong>{{ c.titre }}</strong>
+      <strong><button type="button" class="titre-bouton" @click.stop="openCarte(c)">{{ c.titre }}</button></strong>
       <span v-if="c.evt.lieu" class="agenda-lieu">{{ c.evt.lieu }}</span>
       <!-- Rendez-vous régulier : son rythme, une seule ligne dans la liste. -->
       <span v-if="c.recurrences.length" class="event-recurrence">🔁 {{ majuscule(c.recurrences.join(' et ')) }}</span>
@@ -279,17 +282,21 @@
 
   <!-- Modale de jour -->
   <Teleport to="body">
-    <div v-if="dayModal.open" class="day-modal-overlay" @click.self="closeDayModal">
-      <div class="day-modal">
-        <button class="day-modal-close" @click="closeDayModal">&times;</button>
-        <h3 class="day-modal-title">{{ formatDayModalDate(dayModal.date) }}</h3>
+    <div v-if="dayModal.open" class="day-modal-overlay" @click.self="closeDayModal" @keydown.esc="closeDayModal">
+      <div class="day-modal" role="dialog" aria-modal="true" aria-labelledby="day-modal-titre">
+        <button ref="dayModalCloseEl" type="button" class="day-modal-close" aria-label="Fermer" @click="closeDayModal"><span aria-hidden="true">&times;</span></button>
+        <h3 id="day-modal-titre" class="day-modal-title">{{ formatDayModalDate(dayModal.date) }}</h3>
         <div class="day-modal-events">
           <div
             v-for="evt in dayModal.events"
             :key="`${evt.id}-${evt.heure}`"
             class="day-modal-event"
             :class="{ 'event-passe': estTermine(evt, maintenant) }"
+            role="button"
+            tabindex="0"
             @click="closeDayModal(); openEventModal(evt)"
+            @keydown.enter.prevent="closeDayModal(); openEventModal(evt)"
+            @keydown.space.prevent="closeDayModal(); openEventModal(evt)"
           >
             <!-- L'affiche tout de suite : sur téléphone, il fallait toucher le
                  jour PUIS l'événement pour la voir, et beaucoup passaient à côté. -->
@@ -324,13 +331,13 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import EventModal from '~/components/EventModal.vue'
 import EventImageSlider from '~/components/EventImageSlider.vue'
 import ImageAgenda from '~/components/ImageAgenda.vue'
 import { modelePourImage } from '~/utils/posterTemplates.js'
 import { sanitizeHtml as sanitizeHtmlXss } from '~/utils/sanitize'
-import { estTermine, libelleRecurrence, regrouperCartes } from '~/utils/churchEvents.js'
+import { estTermine, libelleRecurrence, regrouperCartes, couleurLisible } from '~/utils/churchEvents.js'
 import { texteEvenement, texteSemaine, fichierIcs, nomFichierIcs } from '~/utils/partagerEvenement.js'
 
 
@@ -549,10 +556,21 @@ function openDayModal(dayOrDate) {
     })
   }
   if (events.length === 0) return
+  // Clavier / lecteur d'écran : le focus entre dans la fenêtre et revient
+  // à l'élément d'origine à la fermeture.
+  focusAvantJour = typeof document !== 'undefined' ? document.activeElement : null
   dayModal.value = { open: true, date, events }
+  nextTick(() => dayModalCloseEl.value?.focus())
 }
+
+const dayModalCloseEl = ref(null)
+let focusAvantJour = null
+
 function closeDayModal() {
   dayModal.value.open = false
+  const el = focusAvantJour
+  focusAvantJour = null
+  if (el && typeof el.focus === 'function' && document.contains(el)) el.focus()
 }
 
 const dayNames = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.']
@@ -692,7 +710,7 @@ function getEventColor(evt) {
 // Événement mis en évidence dans l'admin (Noël, baptême…) : sa couleur
 // remplace la couleur automatique et sert de liseré dans les listes.
 function styleSpecial(evt) {
-  return evt.couleur ? { '--evt-couleur': evt.couleur } : null
+  return evt.couleur ? { '--evt-couleur': evt.couleur, '--evt-couleur-lisible': couleurLisible(evt.couleur) } : null
 }
 
 function prev() {
@@ -778,7 +796,7 @@ function formatDayModalDate(date) {
 .day-number.today { background: #2563eb; color: #fff; font-weight: 700; }
 .day-cell.has-events .day-number { font-weight: 600; }
 .day-events { display: flex; flex-direction: column; gap: 2px; padding: 0; }
-.event-pill { font-size: 0.75em; padding: 1px 6px; border-radius: 3px; color: white; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; display: block; }
+.event-pill { font-size: 0.75em; padding: 3px 6px; min-height: 24px; border-radius: 3px; color: white; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; display: block; width: 100%; border: 0; margin: 0; font-family: inherit; line-height: inherit; text-align: left; }
 
 /* Événements du membre connecté : surbrillance */
 .event-pill.event-special { background: var(--evt-couleur); font-weight: 700; box-shadow: 0 0 0 2px color-mix(in srgb, var(--evt-couleur) 35%, transparent); }
@@ -786,6 +804,17 @@ function formatDayModalDate(date) {
 .next-event-item.event-special strong,
 .agenda-event.event-special strong,
 .event-card.event-special .event-title { color: var(--evt-couleur); font-weight: 800; }
+/* Texte blanc posé sur la couleur, ou texte de la couleur sur fond blanc :
+   variante foncée juste assez pour 4,5:1 (couleurLisible), identique à la
+   couleur choisie quand elle suffit déjà. */
+.next-event-item.event-special strong,
+.agenda-event.event-special strong,
+.event-card.event-special .event-title { color: var(--evt-couleur-lisible, var(--evt-couleur)); }
+.event-card.event-special .event-card-head .event-date-badge,
+.event-pill.event-special.event-special { background: var(--evt-couleur-lisible, var(--evt-couleur)); }
+/* Titres cliquables : vrais boutons (atteignables au clavier), sans changer leur allure. */
+.titre-bouton { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; text-align: inherit; cursor: pointer; }
+.titre-bouton:focus-visible, .event-pill:focus-visible, .day-modal-event:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 .event-card.event-special { box-shadow: 0 0 0 3px var(--evt-couleur), 0 6px 18px color-mix(in srgb, var(--evt-couleur) 30%, transparent); }
 .event-card.event-special .event-date-badge { background: var(--evt-couleur); color: #fff; }
 .event-card.event-special .event-date-badge * { color: #fff; }
@@ -803,11 +832,13 @@ function formatDayModalDate(date) {
   font-size: 0.85em; cursor: pointer; color: #555; transition: all 0.15s;
 }
 .attendance-choices button.active { border-color: #064886; background: #064886; color: #fff; font-weight: 600; }
+/* Texte blanc dessus : teintes assez foncées pour 4,5:1 (l'orange et le vert
+   d'origine tombaient à 2,1 et 2,5:1). */
 .color-blue { background: #2563eb; }
-.color-red { background: #ef4444; }
-.color-orange { background: #f59e0b; }
-.color-purple { background: #8b5cf6; }
-.color-green { background: #10b981; }
+.color-red { background: #dc2626; }
+.color-orange { background: #b45309; }
+.color-purple { background: #7c3aed; }
+.color-green { background: #047857; }
 .calendar-footer { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; border-top: 1px solid #e5e7eb; margin-top: 0; }
 .tz-label { font-size: 0.82em; color: #6b7280; }
 .btn-subscribe { display: inline-block; padding: 10px 24px; background: #ef4444; color: white; font-size: 0.9em; font-weight: 700; border-radius: 8px; text-decoration: none; transition: background 0.2s; }
@@ -846,7 +877,7 @@ function formatDayModalDate(date) {
 .event-card-head { display: flex; gap: 12px; align-items: center; }
 .event-date-badge { flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 46px; background: rgba(6,72,134,0.97); border-radius: 9px; padding: 7px 5px 5px 5px; color: white; box-shadow: 0 2px 10px rgba(6,72,134,0.13); }
 .badge-day { font-size: 1.6em; font-weight: 900; line-height: 1; }
-.badge-month { font-size: 0.65em; font-weight: 700; letter-spacing: 0.06em; opacity: 0.85; text-transform: uppercase; }
+.badge-month { font-size: 0.65em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .event-body { flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 14px 18px 2px 18px; }
 .event-title { font-size: 1.05em; font-weight: 700; color: #111827; margin: 0; }
 .event-meta { display: flex; gap: 14px; font-size: 0.85em; color: #6b7280; flex-wrap: wrap; }
@@ -960,7 +991,7 @@ function formatDayModalDate(date) {
   .day-cell { min-height: 70px; padding: 4px; }
   .day-number { width: 24px; height: 24px; font-size: 0.78em; }
   .event-pill {
-    font-size: 0; width: 6px; height: 6px; padding: 0;
+    font-size: 0; width: 6px; height: 6px; min-height: 0; padding: 0;
     border-radius: 50%; pointer-events: none;
   }
   .next-event { padding: 12px 14px; gap: 12px; }

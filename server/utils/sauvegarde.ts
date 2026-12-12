@@ -29,6 +29,31 @@ export const INTERVALLE_AUTO_MS = 6 * 24 * 3600 * 1000
 /** Une sauvegarde en cours abandonnée depuis plus longtemps est recommencée. */
 export const ABANDON_MS = 6 * 3600 * 1000
 
+/**
+ * Workers KV n'accepte qu'une écriture par seconde sur une même clé : au-delà,
+ * `put` échoue en « 429 Too Many Requests ». La sauvegarde réécrit
+ * `sauvegardes/en-cours` à chaque étape, et l'admin enchaîne les étapes sans
+ * pause : la première sauvegarde lancée en prod (12/12/2026) s'arrêtait ainsi
+ * au bout de quelques étapes. On attend un peu plus d'une seconde et on
+ * réessaie (l'attente ne compte pas dans le temps de calcul de la fonction).
+ */
+export async function putAvecReprise(
+  kv: { put(cle: string, valeur: string): Promise<unknown> },
+  cle: string,
+  valeur: string,
+  { essais = 4, attenteMs = 1100 }: { essais?: number; attenteMs?: number } = {},
+): Promise<void> {
+  for (let i = 1; ; i++) {
+    try {
+      await kv.put(cle, valeur)
+      return
+    } catch (e: any) {
+      if (i >= essais || !/429|too many requests/i.test(String(e?.message || e))) throw e
+      await new Promise(r => setTimeout(r, attenteMs * i))
+    }
+  }
+}
+
 const PREFIXE = 'sauvegardes/'
 const CLE_EN_COURS = `${PREFIXE}en-cours`
 const CLE_LISTE = `${PREFIXE}liste`

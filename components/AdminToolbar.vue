@@ -1216,6 +1216,8 @@ import { uploadImage, listUploadedImages } from "~/utils/imageUpload.js";
 import { useToast } from '~/composables/useToast'
 import { useMessagesContact } from '~/composables/useMessagesContact.js'
 import { useDemandesDeveloppeur } from '~/composables/useDemandesDeveloppeur.js'
+import { useHistoriqueVersions } from '~/composables/useHistoriqueVersions.js'
+import { useGestionAdmins } from '~/composables/useGestionAdmins.js'
 
 const { socialLinks: liveSocialLinks, memberTabOrder: liveMemberTabOrder, espaceMembre: liveEspaceMembre, hideEventsPageIfEmpty: liveHideEventsPageIfEmpty, logoEnTete: liveLogoEnTete } = useSiteSettings()
 
@@ -1587,11 +1589,6 @@ const {
     commentDraft, savingComment, activeComment, saveComment, toggleCommentResolved, deleteActiveComment, showComments, allComments, commentsLoading, unresolvedCommentCount, sortedComments, toggleGlobalCommentResolved, deleteGlobalComment, goToComment,
 } = useDemandesDeveloppeur({ props, sidebarBlock, isAdminUser, getFirebaseToken, showToast, confirmer, getBlockLabel, navigateToPage });
 
-// Le rôle n'était chargé qu'à l'ouverture de la modale « Admins » : tant
-// qu'on ne l'avait pas ouverte, currentUserRole valait null et tout ce qui en
-// dépend restait masqué — dont le bouton de suppression et le sélecteur
-// d'attribution du tableau des tâches. On le résout dès l'authentification.
-watch(isAdminUser, (val) => { if (val) loadAdminList() }, { immediate: true })
 
 // ─── Messages de contact (lecture seule, pas de réponse depuis l'admin) ───
 // Logique dans composables/useMessagesContact.js.
@@ -1842,327 +1839,26 @@ async function saveSettings() {
   }
 }
 
-// Version history
-const showVersionHistory = ref(false);
-const versions = ref([]);
-const versionsLoading = ref(false);
-const restoring = ref(null);
-const expandedVersion = ref(null);
-const deletingVersion = ref(null);
-const previewingVersion = ref(null);
-const previewOriginalBlocks = ref(null);
-const filterByBlock = ref(null);
-
-function toggleVersionExpand(id) {
-    expandedVersion.value = expandedVersion.value === id ? null : id
-}
-
-async function deleteVersion(versionId) {
-    if (!(await confirmer('Supprimer cette version ?'))) return
-    deletingVersion.value = versionId
-    try {
-        const token = await getFirebaseToken()
-        const res = await fetch(`/api/pages/${props.pageSlug}/versions/${versionId}`, {
-            method: 'DELETE',
-            headers: { Authorization: `Bearer ${token}` },
-        })
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        versions.value = versions.value.filter(v => v.id !== versionId)
-        if (expandedVersion.value === versionId) expandedVersion.value = null
-    } catch (e) {
-        console.error('[admin] deleteVersion failed:', e)
-        showToast("Erreur : " + (e.message || e), 'toast-error')
-    } finally {
-        deletingVersion.value = null
-    }
-}
-
-watch(showVersionHistory, (show) => {
-    if (show) loadVersions()
-})
-
-async function loadVersions() {
-    versionsLoading.value = true
-    try {
-        const token = await getFirebaseToken()
-        const res = await fetch(`/api/pages/${props.pageSlug}/versions`, {
-            headers: { Authorization: `Bearer ${token}` },
-        })
-        if (!res.ok) {
-            const body = await res.json().catch(() => null)
-            throw new Error(body?.message || `HTTP ${res.status}`)
-        }
-        const data = await res.json()
-        versions.value = data.versions || []
-    } catch (e) {
-        console.error('[admin] load versions failed:', e)
-        versions.value = []
-        // Distingue "0 version" (état normal) d'une erreur de chargement —
-        // sans ça l'admin voit juste "Aucune version" et pense que la
-        // fonctionnalité n'existe pas alors qu'il y a une vraie erreur.
-        showToast('Impossible de charger l\'historique : ' + (e.message || e), 'toast-error')
-    } finally {
-        versionsLoading.value = false
-    }
-}
-
-async function restoreVersion(versionId) {
-    restoring.value = versionId
-    try {
-        const token = await getFirebaseToken()
-        const res = await fetch(`/api/pages/${props.pageSlug}/versions/${versionId}`, {
-            method: 'PUT',
-            headers: { Authorization: `Bearer ${token}` },
-        })
-        if (!res.ok) {
-            const err = await res.json().catch(() => ({}))
-            throw new Error(err.message || `HTTP ${res.status}`)
-        }
-        const data = await res.json()
-        if (data.blocks) {
-            localBlocks.value = data.blocks
-        }
-        showVersionHistory.value = false
-        saveStatus.value = "Version restaurée"
-        setTimeout(() => { saveStatus.value = "" }, 3000)
-    } catch (e) {
-        console.error('[admin] restore failed:', e)
-        showToast("Erreur lors de la restauration : " + (e.message || e), 'toast-error')
-    } finally {
-        restoring.value = null
-    }
-}
-
-async function previewVersion(versionId) {
-    try {
-        const token = await getFirebaseToken()
-        const res = await fetch(`/api/pages/${props.pageSlug}/versions/${versionId}`, {
-            headers: { Authorization: `Bearer ${token}` },
-        })
-        if (!res.ok) {
-            const err = await res.json().catch(() => ({}))
-            throw new Error(err.message || `HTTP ${res.status}`)
-        }
-        const data = await res.json()
-        if (data.blocks) {
-            previewOriginalBlocks.value = JSON.parse(JSON.stringify(localBlocks.value))
-            localBlocks.value = data.blocks
-            previewingVersion.value = versionId
-        }
-    } catch (e) {
-        console.error('[admin] preview failed:', e)
-        showToast("Erreur lors du preview : " + (e.message || e), 'toast-error')
-    }
-}
-
-function cancelPreview() {
-    if (previewOriginalBlocks.value) {
-        localBlocks.value = previewOriginalBlocks.value
-    }
-    previewingVersion.value = null
-    previewOriginalBlocks.value = null
-}
-
-function getBlockTypesLabel(typeCounts) {
-    if (!typeCounts) return ''
-    return Object.entries(typeCounts).map(([type, count]) => {
-        const label = BLOCK_TYPES[type]?.label || type
-        return count > 1 ? `${label} ×${count}` : label
-    }).join(', ')
-}
-
-function formatDate(dateStr) {
-    if (!dateStr) return "Date inconnue"
-    try {
-        return new Date(dateStr).toLocaleString('fr-FR', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-        })
-    } catch {
-        return dateStr
-    }
-}
-
-// Filtre par bloc pour les versions
-const blockOptions = computed(() => {
-    const blocks = localBlocks.value || []
-    return blocks.map(b => ({
-        id: b.id,
-        label: `${BLOCK_TYPES[b.type]?.label || b.type}${b.id ? ` #${b.id}` : ''}`,
-    }))
-})
-
-const filteredVersions = computed(() => {
-    if (!filterByBlock.value) return versions.value
-    const selectedBlockId = filterByBlock.value
-    return versions.value.filter(v => {
-        if (!v.changes?.details) return false
-        const allItems = [
-            ...(v.changes.details.added || []),
-            ...(v.changes.details.removed || []),
-            ...(v.changes.details.modified || []),
-        ]
-        return allItems.some(item => item.id === selectedBlockId)
-    })
-})
+// Version history — logique dans composables/useHistoriqueVersions.js.
+const {
+    showVersionHistory, versions, versionsLoading, restoring, expandedVersion, deletingVersion, previewingVersion, filterByBlock, toggleVersionExpand, deleteVersion, restoreVersion, previewVersion, cancelPreview, formatDate, blockOptions, filteredVersions,
+} = useHistoriqueVersions({ props, localBlocks, saveStatus, getFirebaseToken, showToast, confirmer });
 
 // Admin management
 const showAdminManager = ref(false);
 const showEventManager = ref(false);
 const showTaches = ref(false);
-const adminList = ref([]); // [{ email, role }]
-const newAdminEmail = ref('');
-const newAdminRole = ref('editor');
-const addingAdmin = ref(false);
-const removingAdmin = ref(null);
-const changingRole = ref(null);
-const setupMode = ref(false);
-const currentUserRole = ref(null);
+// Logique dans composables/useGestionAdmins.js.
+const {
+    adminList, newAdminEmail, newAdminRole, addingAdmin, removingAdmin, changingRole, setupMode, currentUserRole, loadAdminList, addAdmin, changeAdminRole, removeAdmin, setupFirstAdmin,
+} = useGestionAdmins({ user, isAdminUser, showAdminManager, getFirebaseToken, showToast });
 
-watch(showAdminManager, (show) => {
-    if (show) loadAdminList()
-})
-
-async function loadAdminList() {
-    const token = await getFirebaseToken()
-    if (!token) return
-    try {
-        const res = await fetch('/api/admin/users', {
-            headers: { 'Authorization': `Bearer ${token}` }
-        })
-        if (res.ok) {
-            const data = await res.json()
-            adminList.value = data.users || []
-            setupMode.value = false
-            const mine = adminList.value.find(u => u.email === user.value?.email?.toLowerCase())
-            currentUserRole.value = mine?.role || null
-        } else if (res.status === 404) {
-            setupMode.value = true
-            adminList.value = []
-        } else {
-            adminList.value = []
-            setupMode.value = true
-        }
-    } catch {
-        adminList.value = []
-        setupMode.value = true
-    }
-}
-
-async function addAdmin() {
-    if (!newAdminEmail.value.trim()) return
-    addingAdmin.value = true
-    try {
-        const token = await getFirebaseToken()
-        if (!token) throw new Error('Non authentifié')
-        const res = await fetch('/api/admin/users', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`,
-            },
-            body: JSON.stringify({ email: newAdminEmail.value.trim(), role: newAdminRole.value }),
-        })
-        if (!res.ok) {
-            const err = await res.json().catch(() => ({}))
-            throw new Error(err.message || `HTTP ${res.status}`)
-        }
-        const data = await res.json()
-        adminList.value = data.users || []
-        newAdminEmail.value = ''
-        newAdminRole.value = 'editor'
-    } catch (e) {
-        console.error('[admin] addAdmin failed:', e)
-        showToast("Erreur : " + (e.message || e), 'toast-error')
-    } finally {
-        addingAdmin.value = false
-    }
-}
-
-async function changeAdminRole(email, role) {
-    changingRole.value = email
-    try {
-        const token = await getFirebaseToken()
-        if (!token) throw new Error('Non authentifié')
-        const res = await fetch('/api/admin/users', {
-            method: 'PUT',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`,
-            },
-            body: JSON.stringify({ email, role }),
-        })
-        if (!res.ok) {
-            const err = await res.json().catch(() => ({}))
-            throw new Error(err.message || `HTTP ${res.status}`)
-        }
-        const data = await res.json()
-        adminList.value = data.users || []
-        showToast('Rôle mis à jour', 'toast-success')
-    } catch (e) {
-        console.error('[admin] changeAdminRole failed:', e)
-        showToast("Erreur : " + (e.message || e), 'toast-error')
-        await loadAdminList()
-    } finally {
-        changingRole.value = null
-    }
-}
-
-async function removeAdmin(email) {
-    removingAdmin.value = email
-    try {
-        const token = await getFirebaseToken()
-        if (!token) throw new Error('Non authentifié')
-        const res = await fetch('/api/admin/users', {
-            method: 'DELETE',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`,
-            },
-            body: JSON.stringify({ email }),
-        })
-        if (!res.ok) {
-            const err = await res.json().catch(() => ({}))
-            throw new Error(err.message || `HTTP ${res.status}`)
-        }
-        const data = await res.json()
-        adminList.value = data.users || []
-    } catch (e) {
-        console.error('[admin] removeAdmin failed:', e)
-        showToast("Erreur : " + (e.message || e), 'toast-error')
-    } finally {
-        removingAdmin.value = null
-    }
-}
-
-async function setupFirstAdmin() {
-    try {
-        const token = await getFirebaseToken()
-        if (!token) throw new Error('Non authentifié')
-        const res = await fetch('/api/admin/setup', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`,
-            },
-        })
-        if (!res.ok) {
-            const err = await res.json().catch(() => ({}))
-            throw new Error(err.message || `HTTP ${res.status}`)
-        }
-        showAdminManager.value = false
-        // Re-check admin status
-        isAdminUser.value = true
-        currentUserRole.value = 'admin'
-        showToast("Vous êtes maintenant administrateur !", 'toast-success')
-    } catch (e) {
-        console.error('[admin] setupFirstAdmin failed:', e)
-        showToast("Erreur : " + (e.message || e), 'toast-error')
-    }
-}
+// Le rôle n'était chargé qu'à l'ouverture de la modale « Admins » : tant
+// qu'on ne l'avait pas ouverte, currentUserRole valait null et tout ce qui en
+// dépend restait masqué — dont le bouton de suppression et le sélecteur
+// d'attribution du tableau des tâches. On le résout dès l'authentification.
+// (Après useGestionAdmins : loadAdminList n'existe qu'à partir de là.)
+watch(isAdminUser, (val) => { if (val) loadAdminList() }, { immediate: true })
 
 onMounted(() => {
     unsubscribe = onAuthStateChanged($auth, async (u) => {

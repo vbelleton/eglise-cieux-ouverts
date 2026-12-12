@@ -245,6 +245,13 @@
                         </button>
                         <button
                             class="admin-btn admin-btn-secondary admin-btn-compact"
+                            @click="showSauvegardes = true"
+                            title="Sauvegardes du contenu du site"
+                        >
+                            <span class="icon">🛟</span><span class="label">Sauvegardes</span>
+                        </button>
+                        <button
+                            class="admin-btn admin-btn-secondary admin-btn-compact"
                             @click="showTaches = true"
                             title="Tableau des tâches — qui fait quoi"
                         >
@@ -985,6 +992,24 @@
         </div>
     </Teleport>
 
+    <!-- Modale Sauvegardes (copie hebdomadaire de Firestore dans Workers KV) -->
+    <Teleport to="body" v-if="showSauvegardes">
+        <div class="settings-modal-overlay" @click.self="showSauvegardes = false">
+            <div class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="sauvegardes-titre">
+                <div class="settings-modal-header">
+                    <h2 id="sauvegardes-titre">🛟 Sauvegardes</h2>
+                    <button class="close-btn" @click="showSauvegardes = false" title="Fermer">✕</button>
+                </div>
+                <div class="settings-modal-body">
+                    <AdminSauvegardes :jeton="getFirebaseToken" />
+                </div>
+                <div class="settings-modal-footer">
+                    <button class="btn-cancel" @click="showSauvegardes = false">Fermer</button>
+                </div>
+            </div>
+        </div>
+    </Teleport>
+
     <!-- Modale Configuration -->
     <Teleport to="body" v-if="showSettings">
         <div class="settings-modal-overlay" @click.self="showSettings = false">
@@ -1185,6 +1210,7 @@ import {
 } from "firebase/auth";
 import { BLOCK_TYPES, ANIMATIONS, HARDCODED_SLUGS } from "~/utils/blockTypes.js";
 import ReglagesVR from "~/components/admin/ReglagesVR.vue";
+import AdminSauvegardes from "~/components/admin/Sauvegardes.vue";
 import { SOCIAL_ICONS } from "~/utils/socialIcons.js";
 import { uploadImage, listUploadedImages } from "~/utils/imageUpload.js";
 import { useToast } from '~/composables/useToast'
@@ -1882,6 +1908,8 @@ const adresseDonsForm = ref('dons')
 // Salle de prière VR : fenêtre à part (bouton 🥽), document settings/vr.
 const reglagesVR = ref(null)
 const showSalleVR = ref(false)
+// Sauvegardes du contenu (bouton 🛟, server/utils/sauvegarde.ts)
+const showSauvegardes = ref(false)
 const salleVRSaving = ref(false)
 async function enregistrerSalleVR() {
   salleVRSaving.value = true

@@ -1,0 +1,32 @@
+name: Sauvegarde hebdomadaire
+
+# Copie tout le contenu Firestore du site dans Workers KV (voir
+# server/utils/sauvegarde.ts). Le site ne peut pas se déclencher seul (pas de
+# cron sur Cloudflare Pages) : cette tâche appelle POST /api/sauvegardes/auto en
+# boucle, une étape par appel, jusqu'à `"termine":true`. Sans secret : l'appel
+# ne fait rien si la dernière sauvegarde a moins de 6 jours.
+# En cas d'échec, GitHub envoie un e-mail au propriétaire du dépôt.
+
+on:
+  schedule:
+    - cron: '0 3 * * 0' # dimanche, 4 h en hiver / 5 h en été (heure de Paris)
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  sauvegarde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Sauvegarder le contenu du site
+        env:
+          URL: https://www.cieuxouverts.bzh/api/sauvegardes/auto
+        run: |
+          for i in $(seq 1 2000); do
+            r=$(curl -fsS -X POST --max-time 60 --retry 3 --retry-all-errors --retry-delay 5 "$URL") || { echo "::error::Étape $i échouée"; exit 1; }
+            echo "$r"
+            case "$r" in *'"termine":true'*) exit 0 ;; esac
+          done
+          echo "::error::La sauvegarde ne s'est pas terminée"
+          exit 1

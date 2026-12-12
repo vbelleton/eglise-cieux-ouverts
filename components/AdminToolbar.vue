@@ -1188,6 +1188,8 @@ import ReglagesVR from "~/components/admin/ReglagesVR.vue";
 import { SOCIAL_ICONS } from "~/utils/socialIcons.js";
 import { uploadImage, listUploadedImages } from "~/utils/imageUpload.js";
 import { useToast } from '~/composables/useToast'
+import { useMessagesContact } from '~/composables/useMessagesContact.js'
+import { useDemandesDeveloppeur } from '~/composables/useDemandesDeveloppeur.js'
 
 const { socialLinks: liveSocialLinks, memberTabOrder: liveMemberTabOrder, espaceMembre: liveEspaceMembre, hideEventsPageIfEmpty: liveHideEventsPageIfEmpty, logoEnTete: liveLogoEnTete } = useSiteSettings()
 
@@ -1553,186 +1555,11 @@ const checkingAdmin = ref(true);
 let unsubscribe = null;
 let autoSaveTimer = null;
 
-// ─── Developer comments (per-block note) ───
-const pageComments = ref([]) // toutes les demandes de la page courante (chargées à la demande)
-const commentDraft = ref('')
-const savingComment = ref(false)
-// Même ref réactive que layouts/default.vue provide/injecte pour le badge
-// 💬 sur les blocs (PageRenderer.vue) — la mettre à jour ici évite d'attendre
-// un changement de page pour que le badge reflète une création/résolution
-// tout juste faite dans cette même session d'édition.
-const commentBlockIds = inject('commentBlockIds', ref([]))
-
-const activeComment = computed(() =>
-    pageComments.value.find(c => c.blockId === sidebarBlock.value?.id && !c.resolved) ||
-    pageComments.value.find(c => c.blockId === sidebarBlock.value?.id) || null
-)
-
-// On observe l'ID du bloc, PAS l'objet `sidebarBlock` : ce computed change
-// d'identité à CHAQUE mutation de props du bloc courant (une frappe dans
-// n'importe quel champ de la sidebar, un changement de hauteur…). Sur l'objet,
-// le watcher repartait donc à zéro sans arrêt, rechargeait /api/comments à
-// chaque frappe, et surtout écrasait `commentDraft` avec la réponse — la note
-// développeur en cours de saisie disparaissait toute seule dès que le fetch
-// arrivait après le début de la frappe. Symptôme observé : bouton « Créer la
-// demande » resté désactivé alors que le texte était bien visible à l'écran.
-watch(() => sidebarBlock.value?.id ?? null, async (blockId) => {
-    commentDraft.value = ''
-    if (!blockId) return
-    await loadPageComments()
-    // La réponse peut arriver après un changement de bloc, ou après que
-    // l'utilisateur a commencé à écrire : dans les deux cas, ne rien écraser.
-    if (sidebarBlock.value?.id !== blockId) return
-    if (commentDraft.value) return
-    commentDraft.value = activeComment.value?.message || ''
-})
-
-async function loadPageComments() {
-    try {
-        const token = await getFirebaseToken()
-        const res = await fetch('/api/comments', { headers: { Authorization: `Bearer ${token}` } })
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        const data = await res.json()
-        pageComments.value = (data.comments || []).filter(c => c.pageSlug === props.pageSlug)
-        commentBlockIds.value = pageComments.value.filter(c => !c.resolved).map(c => c.blockId)
-    } catch (e) {
-        console.error('[admin] load comments failed:', e)
-    }
-}
-
-async function saveComment() {
-    const block = sidebarBlock.value
-    if (!block || !commentDraft.value.trim()) return
-    savingComment.value = true
-    try {
-        const token = await getFirebaseToken()
-        if (activeComment.value) {
-            const res = await fetch(`/api/comments/${activeComment.value.id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                body: JSON.stringify({ resolved: activeComment.value.resolved, message: commentDraft.value.trim() }),
-            })
-            if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        } else {
-            const res = await fetch('/api/comments', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                body: JSON.stringify({
-                    pageSlug: props.pageSlug,
-                    blockId: block.id,
-                    blockType: block.type,
-                    blockLabel: getBlockLabel(block.type),
-                    message: commentDraft.value.trim(),
-                }),
-            })
-            if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        }
-        await loadPageComments()
-        showToast('Note enregistrée', 'toast-success')
-    } catch (e) {
-        showToast('Erreur : ' + (e.message || e), 'toast-error')
-    } finally {
-        savingComment.value = false
-    }
-}
-
-async function toggleCommentResolved(resolved) {
-    if (!activeComment.value) return
-    try {
-        const token = await getFirebaseToken()
-        const res = await fetch(`/api/comments/${activeComment.value.id}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ resolved }),
-        })
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        await loadPageComments()
-    } catch (e) {
-        showToast('Erreur : ' + (e.message || e), 'toast-error')
-    }
-}
-
-async function deleteActiveComment() {
-    if (!activeComment.value || !(await confirmer('Supprimer cette demande ?'))) return
-    try {
-        const token = await getFirebaseToken()
-        const res = await fetch(`/api/comments/${activeComment.value.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        commentDraft.value = ''
-        await loadPageComments()
-    } catch (e) {
-        showToast('Erreur : ' + (e.message || e), 'toast-error')
-    }
-}
-
-// Liste centralisée des demandes (modale "💬 Demandes"), toutes pages confondues
-const showComments = ref(false)
-const allComments = ref([])
-const commentsLoading = ref(false)
-
-const unresolvedCommentCount = computed(() => allComments.value.filter(c => !c.resolved).length)
-const sortedComments = computed(() =>
-    [...allComments.value].sort((a, b) => {
-        if (a.resolved !== b.resolved) return a.resolved ? 1 : -1
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    })
-)
-
-watch(showComments, (show) => { if (show) loadAllComments() })
-
-async function loadAllComments() {
-    commentsLoading.value = true
-    try {
-        const token = await getFirebaseToken()
-        const res = await fetch('/api/comments', { headers: { Authorization: `Bearer ${token}` } })
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        const data = await res.json()
-        allComments.value = data.comments || []
-    } catch (e) {
-        console.error('[admin] load comments failed:', e)
-        allComments.value = []
-    } finally {
-        commentsLoading.value = false
-    }
-}
-
-async function toggleGlobalCommentResolved(c) {
-    try {
-        const token = await getFirebaseToken()
-        const res = await fetch(`/api/comments/${c.id}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ resolved: !c.resolved }),
-        })
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        await loadAllComments()
-        if (c.pageSlug === props.pageSlug) await loadPageComments()
-    } catch (e) {
-        showToast('Erreur : ' + (e.message || e), 'toast-error')
-    }
-}
-
-async function deleteGlobalComment(id) {
-    if (!(await confirmer('Supprimer cette demande ?'))) return
-    try {
-        const token = await getFirebaseToken()
-        const res = await fetch(`/api/comments/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        allComments.value = allComments.value.filter(x => x.id !== id)
-        await loadPageComments()
-    } catch (e) {
-        showToast('Erreur : ' + (e.message || e), 'toast-error')
-    }
-}
-
-function goToComment(c) {
-    showComments.value = false
-    navigateToPage(c.pageSlug, c.blockId)
-}
-
-// Charge le compte de demandes non résolues dès l'auth admin confirmée,
-// pour que le badge sur "💬 Demandes" soit visible sans ouvrir la modale.
-watch(isAdminUser, (val) => { if (val) loadAllComments() }, { immediate: true })
+// ─── Demandes développeur (note par bloc + liste centralisée) ───
+// Logique dans composables/useDemandesDeveloppeur.js.
+const {
+    commentDraft, savingComment, activeComment, saveComment, toggleCommentResolved, deleteActiveComment, showComments, allComments, commentsLoading, unresolvedCommentCount, sortedComments, toggleGlobalCommentResolved, deleteGlobalComment, goToComment,
+} = useDemandesDeveloppeur({ props, sidebarBlock, isAdminUser, getFirebaseToken, showToast, confirmer, getBlockLabel, navigateToPage });
 
 // Le rôle n'était chargé qu'à l'ouverture de la modale « Admins » : tant
 // qu'on ne l'avait pas ouverte, currentUserRole valait null et tout ce qui en
@@ -1741,139 +1568,14 @@ watch(isAdminUser, (val) => { if (val) loadAllComments() }, { immediate: true })
 watch(isAdminUser, (val) => { if (val) loadAdminList() }, { immediate: true })
 
 // ─── Messages de contact (lecture seule, pas de réponse depuis l'admin) ───
-const showContactMessages = ref(false)
-const contactMessages = ref([])
-const contactMessagesLoading = ref(false)
-const contactMessageFilter = ref('all') // 'all' | 'unread' | 'alpha'
-const contactMessageSort = ref('date-desc') // 'date-desc', 'date-asc', 'sender'
-
-// L'archivage a été remplacé par une suppression définitive : il n'ajoutait
-// qu'un troisième état à côté de lu/non-lu tout en conservant indéfiniment
-// des données personnelles simplement masquées. Les messages restés au
-// statut 'archived' d'avant ce changement sont réaffichés normalement —
-// sans quoi ils seraient devenus invisibles pour toujours, l'onglet qui
-// les montrait n'existant plus.
-const inboxMessages = computed(() => contactMessages.value)
-const unreadContactCount = computed(() =>
-  inboxMessages.value.filter(m => m.status !== 'read').length
-)
-const alphaInscrits = computed(() => contactMessages.value.filter(m => m.parcours))
-
-// Export CSV des inscrits Alpha (séparateur « ; » et BOM : s'ouvre
-// correctement dans Excel en français). Les cellules commençant par = + - @
-// sont préfixées d'une apostrophe, sinon Excel les exécute comme formule.
-function exporterInscritsAlpha() {
-  const cellule = (v) => {
-    let t = String(v ?? '').replace(/\r?\n/g, ' ')
-    if (/^[=+\-@]/.test(t)) t = "'" + t
-    return `"${t.replace(/"/g, '""')}"`
-  }
-  const lignes = [['Date', 'Parcours', 'Prénom', 'Nom', 'E-mail', 'Téléphone', 'Adresse', 'Message']]
-  for (const m of [...alphaInscrits.value].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))) {
-    lignes.push([new Date(m.createdAt).toLocaleString('fr-FR'), m.parcours, m.prenom, m.nom, m.email, m.telephone, m.adresse, m.message])
-  }
-  const csv = '\ufeff' + lignes.map(l => l.map(cellule).join(';')).join('\r\n')
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `inscrits-alpha-${new Date().toISOString().slice(0, 10)}.csv`
-  a.click()
-  URL.revokeObjectURL(url)
-}
-
-const newsletterSubscriberCount = computed(() => contactMessages.value.filter(m => m.newsletter === true).length)
-
-const filteredContactMessages = computed(() => {
-  let filtered = inboxMessages.value
-
-  if (contactMessageFilter.value === 'alpha') {
-    filtered = filtered.filter(m => m.parcours)
-  }
-  if (contactMessageFilter.value === 'unread') {
-    filtered = filtered.filter(m => m.status !== 'read')
-  }
-
-  // Tri
-  const sorted = [...filtered]
-  if (contactMessageSort.value === 'date-desc') {
-    sorted.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-  } else if (contactMessageSort.value === 'date-asc') {
-    sorted.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
-  } else if (contactMessageSort.value === 'sender') {
-    sorted.sort((a, b) => `${a.prenom} ${a.nom}`.localeCompare(`${b.prenom} ${b.nom}`))
-  }
-
-  return sorted
-})
-
-watch(isAdminUser, (val) => { if (val) loadContactMessages() }, { immediate: true })
-watch(showContactMessages, (show) => { if (show) loadContactMessages() })
-
-async function loadContactMessages() {
-    contactMessagesLoading.value = true
-    try {
-        const token = await getFirebaseToken()
-        const res = await fetch('/api/contacts', { headers: { Authorization: `Bearer ${token}` } })
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        const data = await res.json()
-        contactMessages.value = (data.contacts || []).sort(
-            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-        )
-    } catch (e) {
-        console.error('[admin] load contact messages failed:', e)
-        contactMessages.value = []
-    } finally {
-        contactMessagesLoading.value = false
-    }
-}
-
-function openContactMessages() {
-    showContactMessages.value = true
-    loadContactMessages()
-}
-
-async function toggleContactRead(message) {
-    try {
-        const token = await getFirebaseToken()
-        const newStatus = message.status === 'read' ? 'new' : 'read'
-        const res = await fetch(`/api/contacts/${message.id}`, {
-            method: 'PUT',
-            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: newStatus })
-        })
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        message.status = newStatus
-    } catch (e) {
-        console.error('[admin] toggle read failed:', e)
-        showToast('Erreur lors de la mise à jour', 'toast-error')
-    }
-}
-
-// Suppression définitive (l'archivage n'existe plus) : la confirmation est
-// indispensable, un message de contact effacé n'est récupérable nulle part.
-const deletingContactId = ref(null)
-
-async function deleteContactMessage(message) {
-    const qui = `${message.prenom} ${message.nom}`.trim() || message.email
-    if (!(await confirmer(`Supprimer définitivement le message de ${qui} ? Cette action est irréversible.`))) return
-
-    deletingContactId.value = message.id
-    try {
-        const token = await getFirebaseToken()
-        const res = await fetch(`/api/contacts/${message.id}`, {
-            method: 'DELETE',
-            headers: { Authorization: `Bearer ${token}` },
-        })
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        contactMessages.value = contactMessages.value.filter(m => m.id !== message.id)
-        showToast('Message supprimé', 'toast-success')
-    } catch (e) {
-        console.error('[admin] delete contact failed:', e)
-        showToast('Erreur lors de la suppression', 'toast-error')
-    } finally {
-        deletingContactId.value = null
-    }
-}
+// Logique dans composables/useMessagesContact.js.
+const {
+    showContactMessages, contactMessages, contactMessagesLoading,
+    contactMessageFilter, contactMessageSort,
+    inboxMessages, unreadContactCount, alphaInscrits, newsletterSubscriberCount,
+    filteredContactMessages, exporterInscritsAlpha,
+    openContactMessages, toggleContactRead, deletingContactId, deleteContactMessage,
+} = useMessagesContact({ isAdminUser, getFirebaseToken, showToast, confirmer });
 
 // Settings
 const showSettings = ref(false)

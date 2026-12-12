@@ -1,5 +1,5 @@
 <template>
-    <div class="admin-toolbar" :class="{ 'admin-toolbar-telephone': ecranTelephone }">
+    <div ref="barreEl" class="admin-toolbar" :class="{ 'admin-toolbar-telephone': ecranTelephone, 'admin-toolbar-repliee': barreRepliee }">
         <div class="admin-toolbar-left">
             <span class="admin-badge">Mode édition</span>
             <select
@@ -74,7 +74,7 @@
                 </button>
             </div>
         </div>
-        <div class="admin-toolbar-right">
+        <div ref="barreDroiteEl" class="admin-toolbar-right">
             <div class="undo-redo-group">
                 <button
                     class="admin-icon-btn"
@@ -117,12 +117,13 @@
                             <template v-if="ecranTelephone">{{ saving ? "…" : "💾" }}</template>
                             <template v-else>{{ saving ? "Sauvegarde..." : "Sauvegarder" }}</template>
                         </button>
-                        <!-- Sur téléphone, la barre ne peut pas tout aligner : les
-                             outils secondaires passent dans un menu déroulant. Sur
-                             ordinateur ce conteneur est `display: contents`, donc
-                             invisible pour la mise en page. -->
+                        <!-- Quand la barre ne peut pas tout aligner (téléphone, ou
+                             fenêtre d'ordinateur trop étroite), les outils
+                             secondaires passent dans un menu déroulant. Sinon ce
+                             conteneur est `display: contents`, donc invisible pour
+                             la mise en page. -->
                         <button
-                            v-if="ecranTelephone"
+                            v-if="barreRepliee"
                             class="admin-btn admin-btn-secondary admin-btn-plus"
                             :aria-expanded="menuPlusOuvert ? 'true' : 'false'"
                             aria-label="Autres outils"
@@ -1432,8 +1433,39 @@ function montrerApercuAnimation(e) {
 let mqTelephone = null
 function onChangeEcran() {
     ecranTelephone.value = !!mqTelephone?.matches
-    if (!ecranTelephone.value) menuPlusOuvert.value = false
+    if (!barreRepliee.value) menuPlusOuvert.value = false
 }
+
+// ─── Barre trop étroite ───
+// Sur ordinateur aussi, une fenêtre étroite (≈ 800-1300 px selon les boutons
+// affichés) ne laisse pas la place à tous les outils : ceux de droite
+// (Config, Événements, Salle VR, Tâches, Quitter) sortaient de l'écran, sans
+// défilement possible. On mesure donc le débordement réel de la barre et, s'il
+// y en a un, on replie les outils secondaires dans le menu « ☰ » comme sur
+// téléphone. La largeur nécessaire est mémorisée au moment du repli : on ne
+// déplie que lorsque la barre est redevenue assez large pour tout contenir,
+// sinon elle basculerait sans fin entre les deux états.
+const barreEl = ref(null)
+const barreDroiteEl = ref(null)
+const barreDeborde = ref(false)
+let largeurNecessaire = 0
+const barreRepliee = computed(() => ecranTelephone.value || barreDeborde.value)
+watch(barreRepliee, (r) => { if (!r) menuPlusOuvert.value = false })
+function mesurerBarre() {
+    const el = barreEl.value
+    if (!el || ecranTelephone.value) return
+    if (!barreDeborde.value) {
+        if (el.scrollWidth > el.clientWidth + 1) {
+            largeurNecessaire = el.scrollWidth
+            barreDeborde.value = true
+        }
+    } else if (el.clientWidth >= largeurNecessaire) {
+        barreDeborde.value = false
+        // Le contenu a pu changer pendant le repli : on revérifie déplié.
+        nextTick(mesurerBarre)
+    }
+}
+let observateurBarre = null
 // Un clic sur un bouton du menu « ☰ » ouvre sa modale : on referme le menu.
 function onClicMenuPlus(e) {
     if (e.target.closest && e.target.closest('button')) menuPlusOuvert.value = false
@@ -2178,6 +2210,14 @@ onMounted(() => {
     mqTelephone?.addEventListener?.("change", onChangeEcran)
     document.addEventListener('replay-animation', montrerApercuAnimation)
     onChangeEcran()
+    // Observe la barre (fenêtre redimensionnée) et sa partie droite (boutons
+    // qui apparaissent après la connexion, compteurs, statut de sauvegarde).
+    if (typeof ResizeObserver !== 'undefined') {
+        observateurBarre = new ResizeObserver(() => mesurerBarre())
+        if (barreEl.value) observateurBarre.observe(barreEl.value)
+        if (barreDroiteEl.value) observateurBarre.observe(barreDroiteEl.value)
+    }
+    nextTick(mesurerBarre)
     bloquerZoomSaisie(true)
 
     if (!customPages.value.length) loadCustomPages();
@@ -2207,6 +2247,7 @@ onUnmounted(() => {
     clearTimeout(autoSaveTimer);
     document.removeEventListener("keydown", onUndoRedoShortcut);
     mqTelephone?.removeEventListener?.("change", onChangeEcran);
+    observateurBarre?.disconnect();
     document.removeEventListener('replay-animation', montrerApercuAnimation);
     clearTimeout(timerApercu);
     bloquerZoomSaisie(false);
@@ -3112,10 +3153,19 @@ async function saveChanges() {
     border-radius: 50%;
     background: #ef4444;
 }
-.admin-toolbar-telephone .admin-toolbar-plus {
+.admin-toolbar-repliee .admin-toolbar-plus {
     display: none;
 }
-.admin-toolbar-telephone .admin-toolbar-plus.ouvert {
+/* Ordinateur, fenêtre étroite, menu fermé : le statut de sauvegarde
+   (« Modifications non sauvegardées », « Sauvegardé »…) reste dans la barre,
+   seuls les boutons partent dans le menu ☰. */
+.admin-toolbar-repliee:not(.admin-toolbar-telephone) .admin-toolbar-plus:not(.ouvert) {
+    display: contents;
+}
+.admin-toolbar-repliee:not(.admin-toolbar-telephone) .admin-toolbar-plus:not(.ouvert) > :not(.admin-save-status) {
+    display: none;
+}
+.admin-toolbar-repliee .admin-toolbar-plus.ouvert {
     position: fixed;
     top: 52px;
     right: 6px;
@@ -3131,7 +3181,7 @@ async function saveChanges() {
     border-radius: 10px;
     box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
 }
-.admin-toolbar-telephone .admin-toolbar-plus .admin-btn {
+.admin-toolbar-repliee .admin-toolbar-plus .admin-btn {
     width: 100%;
     min-height: 44px;
     justify-content: flex-start;
@@ -3140,7 +3190,7 @@ async function saveChanges() {
     padding: 0 14px;
     gap: 10px;
 }
-.admin-toolbar-telephone .admin-toolbar-plus .admin-btn-compact .label {
+.admin-toolbar-repliee .admin-toolbar-plus .admin-btn-compact .label {
     display: inline;
 }
 .admin-device-menu {
@@ -3169,12 +3219,12 @@ async function saveChanges() {
     background: rgba(255, 255, 255, 0.2);
     color: #fff;
 }
-.admin-toolbar-telephone .admin-toolbar-plus .admin-save-status {
+.admin-toolbar-repliee .admin-toolbar-plus .admin-save-status {
     margin: 0 0 4px;
     white-space: normal;
 }
-.admin-toolbar-telephone .admin-toolbar-plus .admin-avatar,
-.admin-toolbar-telephone .admin-toolbar-plus .admin-user {
+.admin-toolbar-repliee .admin-toolbar-plus .admin-avatar,
+.admin-toolbar-repliee .admin-toolbar-plus .admin-user {
     display: none;
 }
 

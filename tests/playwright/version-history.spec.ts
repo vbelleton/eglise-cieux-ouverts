@@ -36,6 +36,10 @@ test.describe('Historique des versions', () => {
     await page.getByRole('button', { name: 'Sauvegarder' }).click()
     await expect(page.locator('.admin-toolbar')).toContainText(/enregistré|sauvegard/i, { timeout: 5000 })
 
+    // Avec le statut « Modifications… » affiché, la barre ne tient plus dans
+    // 1280 px : ses outils passent alors dans le menu ☰.
+    const menuPlus = page.locator('.admin-btn-plus')
+    if (await menuPlus.isVisible()) await menuPlus.click()
     await page.locator('.admin-btn-secondary', { hasText: 'Versions' }).click()
     // Chaque sauvegarde qui change les blocs crée une version — 2 saves = 2
     // versions (la 1ère snapshotte l'état initial, la 2e "Titre version 1").

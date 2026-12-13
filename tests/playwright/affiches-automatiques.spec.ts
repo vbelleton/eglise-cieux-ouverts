@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { resetMock } from './helpers/reset'
-import { loginAsAdmin } from './helpers/admin'
+import { loginAsAdmin, cliquerOutil } from './helpers/admin'
 
 // Affiches automatiques (utils/posterTemplates.js) : une fiche dont l'image
 // est le fond d'un modèle a une affiche par séance, avec la date et l'heure
@@ -42,7 +42,7 @@ test('admin : « Affiche automatique » met le fond du modèle comme image de la
     return route.fulfill({ json: [SOIREE] })
   })
   await loginAsAdmin(page)
-  await page.locator('button[title="Gérer les événements"]').click()
+  await cliquerOutil(page, page.locator('button[title="Gérer les événements"]'))
   await page.locator('.event-row', { hasText: 'Soirée Cieux Ouverts' }).click()
   await page.getByTestId('event-affiche-auto').click()
   await expect(page.getByTestId('affiche-auto-modele')).toHaveValue('soiree-cieux-ouverts')
@@ -66,7 +66,7 @@ test('admin : rythme modifié et jours annoncés sont portés par l\'adresse de 
     return route.fulfill({ json: [SOIREE] })
   })
   await loginAsAdmin(page)
-  await page.locator('button[title="Gérer les événements"]').click()
+  await cliquerOutil(page, page.locator('button[title="Gérer les événements"]'))
   await page.locator('.event-row', { hasText: 'Soirée Cieux Ouverts' }).click()
   await page.getByTestId('event-affiche-auto').click()
   await page.getByTestId('affiche-auto-rythme').fill('Chaque vendredi')
@@ -93,7 +93,7 @@ test('l\'affiche suit la fiche : changer l\'heure change le texte écrit', async
   await page.clock.setFixedTime(new Date('2026-11-28T10:00:00+01:00'))
   await page.route('**/api/church-events**', (route) => route.fulfill({ json: [{ ...SOIREE, image_url: FOND }] }))
   await loginAsAdmin(page)
-  await page.locator('button[title="Gérer les événements"]').click()
+  await cliquerOutil(page, page.locator('button[title="Gérer les événements"]'))
   await page.locator('.event-row', { hasText: 'Soirée Cieux Ouverts' }).click()
   const apercu = page.locator('.event-image-section img').first()
   await expect(apercu).toHaveAttribute('src', /^blob:/)
@@ -122,7 +122,7 @@ test('admin : zones placées à la main sur une image téléversée, rangées da
     return route.fulfill({ json: [REVEILLON] })
   })
   await loginAsAdmin(page)
-  await page.locator('button[title="Gérer les événements"]').click()
+  await cliquerOutil(page, page.locator('button[title="Gérer les événements"]'))
   await page.locator('.event-row', { hasText: 'Réveillon' }).click()
   await page.getByTestId('event-affiche-auto').click()
   // Pas de modèle pour ce titre et une image téléversée : « Mon image » d'office.

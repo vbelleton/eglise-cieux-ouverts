@@ -1,5 +1,5 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test'
-import { loginAsAdmin } from './helpers/admin'
+import { loginAsAdmin, cliquerOutil } from './helpers/admin'
 import { resetMock } from './helpers/reset'
 
 // Ordre des onglets de l'espace membre (Ressources/Demandes/Événements),
@@ -43,7 +43,7 @@ test.describe('Configuration admin — ordre des onglets espace membre', () => {
 
   test('réordonner dans la modale Configuration change l\'ordre sur /membre', async ({ page }) => {
     await loginAsAdmin(page)
-    await page.locator('button[title="Configuration"]').click()
+    await cliquerOutil(page, page.locator('button[title="Configuration"]'))
     await expect(page.locator('.member-tab-order-row')).toHaveCount(3)
 
     // Monter "Demandes" (2e ligne) en 1ère position.

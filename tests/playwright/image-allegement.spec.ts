@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { loginAsAdmin } from './helpers/admin'
+import { loginAsAdmin, cliquerOutil } from './helpers/admin'
 
 // Constaté en prod : visuels d'événements en PNG opaque de 2640 px (9,4 Mo).
 // Un PNG sans transparence passe en JPEG à l'envoi ; un logo détouré reste PNG.
@@ -35,7 +35,7 @@ for (const transparent of [false, true]) {
     page.on('request', (r) => {
       if (r.method() === 'POST' && /\/api\/media\?key=uploads%2F(?!thumbs)/.test(r.url())) envois.push(r.headers()['content-type'])
     })
-    await page.locator('button[title="Gérer les événements"]').click()
+    await cliquerOutil(page, page.locator('button[title="Gérer les événements"]'))
     await page.getByRole('button', { name: /Nouvel événement/ }).click()
     await page.locator('.event-image-controls input[type=file]').setInputFiles({ name: 'visuel.png', mimeType: 'image/png', buffer: png })
     await expect.poll(() => envois.length, { timeout: 15000 }).toBeGreaterThan(0)
@@ -48,7 +48,7 @@ test('image collée par lien externe : allégée automatiquement, sans bouton', 
   await page.route('**/api/church-events**', (route) => route.fulfill({ json: [] }))
   await page.route('**/api/media/importer', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('89504e470d0a1a0a', 'hex') }))
   await loginAsAdmin(page)
-  await page.locator('button[title="Gérer les événements"]').click()
+  await cliquerOutil(page, page.locator('button[title="Gérer les événements"]'))
   await page.getByRole('button', { name: /Nouvel événement/ }).click()
   const champ = page.locator('.event-image-controls input[type=url]')
   await champ.fill('https://s3.amazonaws.com/bucket/img.png')
@@ -66,7 +66,7 @@ test('image distante impossible à importer : lien gardé, enregistrement non bl
   })
   await page.route('**/api/media/importer', (route) => route.fulfill({ status: 502, json: { message: 'injoignable' } }))
   await loginAsAdmin(page)
-  await page.locator('button[title="Gérer les événements"]').click()
+  await cliquerOutil(page, page.locator('button[title="Gérer les événements"]'))
   await page.getByRole('button', { name: /Nouvel événement/ }).click()
   await page.locator('.event-form input[type=text]').first().fill('Test')
   await page.locator('.event-form input[type=date]').first().fill('2026-12-01')

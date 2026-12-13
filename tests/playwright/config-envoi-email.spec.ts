@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { loginAsAdmin } from './helpers/admin'
+import { loginAsAdmin, cliquerOutil } from './helpers/admin'
 import { resetMock } from './helpers/reset'
 
 // La modale ⚙️ Config dit si l'envoi des emails du formulaire de contact
@@ -16,7 +16,7 @@ test.describe('Configuration admin — envoi des emails', () => {
       json: { ok: true, email: { configured: false, apiKey: true, apiSecret: false, fromEmail: false } },
     }))
     await loginAsAdmin(page)
-    await page.locator('button[title="Configuration"]').click()
+    await cliquerOutil(page, page.locator('button[title="Configuration"]'))
     const etat = page.locator('.email-etat')
     await expect(etat).toContainText('Pas configuré')
     await expect(etat).toContainText('NUXT_MAILJET_API_SECRET, NUXT_MAILJET_FROM_EMAIL')
@@ -29,7 +29,7 @@ test.describe('Configuration admin — envoi des emails', () => {
       json: { ok: true, email: { configured: true, apiKey: true, apiSecret: true, fromEmail: true, fromEmailValeur: 'envoi@exemple.fr' } },
     }))
     await loginAsAdmin(page)
-    await page.locator('button[title="Configuration"]').click()
+    await cliquerOutil(page, page.locator('button[title="Configuration"]'))
     await expect(page.locator('.email-etat')).toHaveText('✅ Actif : les messages partent de envoi@exemple.fr.')
   })
 
@@ -37,7 +37,7 @@ test.describe('Configuration admin — envoi des emails', () => {
     // En test, Mailjet n'est pas configuré : l'envoi échoue, et la modale
     // doit le dire au lieu de rester muette.
     await loginAsAdmin(page)
-    await page.locator('button[title="Configuration"]').click()
+    await cliquerOutil(page, page.locator('button[title="Configuration"]'))
     await page.getByRole('button', { name: 'Envoyer un email de test' }).click()
     const resultat = page.locator('.test-email-resultat')
     await expect(resultat).toContainText("L'envoi n'est pas configuré")
@@ -49,7 +49,7 @@ test.describe('Configuration admin — envoi des emails', () => {
       json: { ok: false, destinataires: ['eglise@exemple.fr'], erreur: 'Mailjet a rejeté l\'envoi : [{"Status":"error","Errors":[{"ErrorMessage":"The sender address has not been validated"}]}]' },
     }))
     await loginAsAdmin(page)
-    await page.locator('button[title="Configuration"]').click()
+    await cliquerOutil(page, page.locator('button[title="Configuration"]'))
     await page.getByRole('button', { name: 'Envoyer un email de test' }).click()
     await expect(page.locator('.test-email-resultat')).toContainText("L'adresse d'envoi n'est pas validée chez Mailjet")
   })

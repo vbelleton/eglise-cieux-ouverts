@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { loginAsAdmin } from './helpers/admin'
+import { loginAsAdmin, cliquerOutil } from './helpers/admin'
 
 // EventManager.vue (panneau "Gérer les événements") parle directement à
 // l'API externe eglise-app (Worker + D1, cf. CLAUDE.md) — jamais mocké par
@@ -28,7 +28,7 @@ test.describe('EventManager — garde-fou modifications non enregistrées', () =
   test.beforeEach(async ({ page }) => {
     await page.route('**/api/church-events*', (route) => route.fulfill({ json: MOCK_EVENTS }))
     await loginAsAdmin(page)
-    await page.locator('button[title="Gérer les événements"]').click()
+    await cliquerOutil(page, page.locator('button[title="Gérer les événements"]'))
     await expect(page.locator('.event-manager-overlay')).toBeVisible()
   })
 

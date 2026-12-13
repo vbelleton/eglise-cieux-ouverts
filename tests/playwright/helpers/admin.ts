@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Page, type Locator } from '@playwright/test'
 
 /**
  * Navigue sur une page avec ?admin=true et attend la toolbar admin
@@ -24,8 +24,8 @@ export async function expectAdminBadge(page: Page): Promise<void> {
  * d'abord. Le repli peut survenir à tout moment (statut qui change), d'où le
  * réessai.
  */
-export async function cliquerOutil(page: Page, libelle: string): Promise<void> {
-  const bouton = page.locator('.admin-btn-secondary', { hasText: libelle }).first()
+export async function cliquerOutil(page: Page, outil: string | Locator): Promise<void> {
+  const bouton = typeof outil === 'string' ? page.locator('.admin-btn-secondary', { hasText: outil }).first() : outil
   const plus = page.locator('.admin-btn-plus')
   await expect(async () => {
     if (!(await bouton.isVisible()) && (await plus.isVisible())) await plus.click()

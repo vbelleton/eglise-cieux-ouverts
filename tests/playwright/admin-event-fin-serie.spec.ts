@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { loginAsAdmin } from './helpers/admin'
+import { loginAsAdmin, cliquerOutil } from './helpers/admin'
 
 // Une série dont la date de fin est passée disparaît du site sans aucun signe
 // dans l'admin, et retirer cette date obligeait à vider le champ date à la
@@ -19,7 +19,7 @@ test('série terminée : signalée dans la liste, « Sans fin » envoie end_date
     return route.fulfill({ json: [SERIE] })
   })
   await loginAsAdmin(page)
-  await page.locator('button[title="Gérer les événements"]').click()
+  await cliquerOutil(page, page.locator('button[title="Gérer les événements"]'))
   const ligne = page.locator('.event-row', { hasText: 'Agape' })
   await expect(ligne.locator('.event-badge-terminee')).toHaveText('Terminée le 25/01/2026')
   await ligne.click()
@@ -35,7 +35,7 @@ test('fin de série égale au début (ignorée par le site) : ni badge, ni date 
   const ancienne = { ...SERIE, start_date: '2026-01-30', end_date: '2026-01-30', repeat_period: 'week' }
   await page.route('**/api/church-events**', (route) => route.fulfill({ json: [ancienne] }))
   await loginAsAdmin(page)
-  await page.locator('button[title="Gérer les événements"]').click()
+  await cliquerOutil(page, page.locator('button[title="Gérer les événements"]'))
   const ligne = page.locator('.event-row', { hasText: 'Agape' })
   await expect(ligne).toBeVisible()
   await expect(ligne.locator('.event-badge-terminee')).toHaveCount(0)

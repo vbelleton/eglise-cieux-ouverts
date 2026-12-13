@@ -351,6 +351,7 @@ usePageSeo({
 // par défaut sur le futur (usage SiteHeader/event-list) ; ici c'est
 // nextEvents (vue "Prochain") qui applique son propre filtre >= aujourd'hui.
 const { evenements, loading, erreur } = useChurchEvents({ futureOnly: false })
+prechargerEvenements()
 const currentDate = ref(new Date())
 // Instant de référence de la vue « Prochain », rafraîchi chaque minute : un
 // événement qui se termine pendant qu'on regarde la page en disparaît.

@@ -10,7 +10,7 @@
     >
         <div class="admin-preview-frame" :class="`preview-${previewDevice}`">
             <ClientOnly>
-                <AdminToolbar
+                <LazyAdminToolbar
                     v-if="isMounted && isAdminMode && !isPreviewMode && !isInnerPreview"
                     :page-slug="effectiveSlug"
                     @navigate-preview="onNavigatePreview"
@@ -53,9 +53,9 @@
                 title="Aperçu mobile/tablet"
             />
         </div>
-        <MenuEditor v-if="isMounted && isAdminMode && !isInnerPreview" />
+        <LazyMenuEditor v-if="isMounted && isAdminMode && !isInnerPreview" />
         <ClientOnly>
-            <ConfirmerAdresse v-if="isMounted && !isInnerPreview && (isAdminMode || route.path === '/membre')" />
+            <LazyConfirmerAdresse v-if="isMounted && !isInnerPreview && (isAdminMode || route.path === '/membre')" />
         </ClientOnly>
     </div>
 </template>

@@ -1,7 +1,7 @@
 <template>
     <header
         class="site-header"
-        :class="{ scrolled: isScrolled, 'menu-open': menuOpen, 'menu-pending': menuPending, 'suit-hero': !adminMode, 'avec-hero': pageAvecHero, 'souris': sourisActive }"
+        :class="{ scrolled: isScrolled, 'menu-open': menuOpen, 'menu-pending': menuPending, 'menu-defauts': ouvertAvantJs && menuPending, 'suit-hero': !adminMode, 'avec-hero': pageAvecHero, 'souris': sourisActive }"
         :style="headerStyle"
     >
         <div class="header-inner">
@@ -157,7 +157,6 @@
 
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onUnmounted, inject } from "vue";
-import MenuEditor from "~/components/editor/MenuEditor.vue";
 import { prechargerPage } from "~/utils/pageApiCache.js";
 import { versionWebp } from "~/utils/imagesWebp.js";
 
@@ -334,6 +333,12 @@ const itemsServeur = computed(() => {
 const menuPending = computed(
     () => !adminMode.value && !menuLoaded.value && !itemsServeur.value,
 );
+// ☰ ouvert avant l'hydratation alors que le menu enregistré manquait : les
+// libellés d'origine étaient déjà à l'écran (no-js.css). Les masquer à
+// l'hydratation, le temps que /api/menu réponde, laissait le panneau vide sous
+// la barre (« j'ai vu la barre en haut mais pas le reste », 13/12/2026) : on
+// les garde jusqu'à l'arrivée du vrai menu.
+const ouvertAvantJs = ref(false);
 // Menu ouvert avant que le vrai menu soit chargé : les liens sont encore
 // masqués (visibility: hidden), donc le focus donné à l'ouverture n'a pas pris.
 // On le donne dès qu'ils apparaissent (test CI « menu mobile au clavier »,
@@ -393,6 +398,7 @@ function reprendreMenuAvantHydratation() {
     const ouvert = !!entete?.classList.contains("menu-open");
     document.body.style.overflow = "";
     if (ouvert && !adminMode.value) {
+        ouvertAvantJs.value = true;
         menuOpen.value = true;
         lockBodyScroll(true);
     } else if (!menuOpen.value) {
@@ -590,6 +596,9 @@ onUnmounted(() => {
 .site-header.menu-pending .nav-desktop,
 .site-header.menu-pending .nav-mobile {
     visibility: hidden;
+}
+.site-header.menu-defauts.menu-pending .nav-mobile {
+    visibility: visible;
 }
 /* Sans JavaScript : voir assets/css/no-js.css (un `:global(html.no-js) .x`
    ici compilerait en `html.no-js` seul). */

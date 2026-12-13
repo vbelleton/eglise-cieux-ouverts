@@ -85,4 +85,40 @@ test.describe("Menu mobile avant l'hydratation", () => {
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).touchAction)).toBe("manipulation");
     expect(await page.locator("button.burger").evaluate((el) => getComputedStyle(el).touchAction)).toBe("manipulation");
   });
+
+  // Menu enregistré non lu au rendu serveur (isolat froid) : le ☰ ouvert avant
+  // le JavaScript montre les libellés d'origine. À l'hydratation, ils étaient
+  // masqués le temps que /api/menu réponde : panneau vide sous la barre
+  // (constaté sur téléphone le 13/12/2026).
+  test("menu ouvert avant l'hydratation : les liens restent visibles pendant le chargement du menu", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    let liberer: () => void = () => {};
+    const bloque = new Promise<void>((r) => { liberer = r; });
+    await page.route("**/_nuxt/**/*.js", async (route) => {
+      await bloque;
+      await route.continue();
+    });
+    let libererMenu: () => void = () => {};
+    const menuBloque = new Promise<void>((r) => { libererMenu = r; });
+    await page.route("**/api/menu", async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      await menuBloque;
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ menuItems: null, menuBgImage: "" }) });
+    });
+    await page.goto("/contact", { waitUntil: "commit" });
+    const entete = page.locator(".site-header");
+    await expect(entete).toHaveClass(/menu-pending/);
+    await page.locator("button.burger").click();
+    const contact = page.locator(".nav-mobile").getByRole("link", { name: "Contact" });
+    await expect(contact).toBeVisible();
+
+    liberer();
+    await page.waitForFunction(() => (window as any).__menuAvantHydratation === null, null, { timeout: 20000 });
+    await expect(entete).toHaveClass(/menu-pending/);
+    await expect(contact).toBeVisible();
+
+    libererMenu();
+    await expect(entete).not.toHaveClass(/menu-pending/, { timeout: 10000 });
+    await expect(contact).toBeVisible();
+  });
 });

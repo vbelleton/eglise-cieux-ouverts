@@ -13,6 +13,15 @@ import { buildEventList } from '~/utils/churchEvents.js'
 let enCours = null
 function chargerListe(url, timeoutMs) {
   if (enCours && enCours.url === url) return enCours.promesse
+  // Demande déjà partie depuis le script de tête (prechargerEvenements) : on
+  // reprend sa réponse, une seule fois.
+  const tete = typeof window !== 'undefined' && window.__listeEvenements
+  if (tete && tete.url === url) {
+    window.__listeEvenements = null
+    const promesse = tete.promesse.finally(() => { if (enCours && enCours.promesse === promesse) enCours = null })
+    enCours = { url, promesse }
+    return promesse
+  }
   const promesse = fetch(url, { signal: AbortSignal.timeout(timeoutMs) })
     .then((res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -48,6 +57,24 @@ function lireCache() {
 }
 function ecrireCache(liste) {
   try { window.localStorage.setItem(CLE_CACHE, JSON.stringify({ t: Date.now(), liste })) } catch { /* stockage plein ou bloqué : tant pis */ }
+}
+
+const urlListe = (apiUrl) => `${apiUrl}/api/church-events?include_exceptions=1&size=100`
+
+// Page dont le contenu EST la liste (agenda) : on la demande au Worker dès la
+// lecture du HTML, en parallèle du JavaScript, au lieu d'attendre qu'il soit
+// chargé et démarré — sur téléphone, plusieurs secondes de « Chargement des
+// événements » (13/12/2026). Petit script de tête plutôt qu'un
+// <link rel="preload"> : il ne demande rien si la liste gardée dans le
+// navigateur a moins de 2 minutes (FRAIS_MS, quota Cloudflare), comme
+// loadEvenements(). chargerListe() reprend sa réponse. Pas en admin.
+export function prechargerEvenements() {
+  const route = useRoute()
+  if (route.query.admin !== undefined) return
+  const config = useRuntimeConfig()
+  const url = urlListe(config.public.apiUrl || 'https://eglise-app.belletonv.workers.dev')
+  const script = `(function(){try{var c=JSON.parse(localStorage.getItem(${JSON.stringify(CLE_CACHE)})||'null');var a=c&&Date.now()-c.t;if(c&&c.liste&&c.liste.length&&a>=0&&a<${FRAIS_MS})return}catch(e){}var u=${JSON.stringify(url)};var o=typeof AbortSignal!=='undefined'&&AbortSignal.timeout?{signal:AbortSignal.timeout(8000)}:{};window.__listeEvenements={url:u,promesse:fetch(u,o).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})};window.__listeEvenements.promesse.catch(function(){})})()`
+  useHead({ script: [{ key: 'precharge-evenements', innerHTML: script, tagPriority: 'high' }] })
 }
 
 export function useChurchEvents(options = {}) {
@@ -87,7 +114,7 @@ export function useChurchEvents(options = {}) {
     }
     loading.value = !depuisCache
     try {
-      const allEvents = await chargerListe(`${apiUrl}/api/church-events?include_exceptions=1&size=100`, TIMEOUT_MS)
+      const allEvents = await chargerListe(urlListe(apiUrl), TIMEOUT_MS)
 
       evenements.value = buildEventList(allEvents, { futureOnly })
       if (!enAdmin.value) ecrireCache(allEvents)

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { loginAsAdmin } from './helpers/admin'
+import { loginAsAdmin, cliquerOutil } from './helpers/admin'
 import { resetMock } from './helpers/reset'
 
 /**
@@ -19,7 +19,7 @@ test.describe('Gestion des rôles admin', () => {
 
   test('ajouter un admin avec le rôle éditeur puis le passer admin, via l\'UI', async ({ page }) => {
     await loginAsAdmin(page)
-    await page.locator('.admin-btn-secondary', { hasText: 'Admins' }).click()
+    await cliquerOutil(page, 'Admins')
 
     await page.locator('.admin-mgr-input').fill('nouvel.editeur@example.com')
     await page.getByRole('button', { name: 'Ajouter' }).click()
@@ -39,7 +39,7 @@ test.describe('Gestion des rôles admin', () => {
     })
 
     await loginAsAdmin(page)
-    await page.locator('.admin-btn-secondary', { hasText: 'Admins' }).click()
+    await cliquerOutil(page, 'Admins')
     const row = page.locator('.admin-mgr-row', { hasText: 'a.retirer@example.com' })
     await expect(row).toBeVisible({ timeout: 3000 })
     await row.locator('.admin-mgr-del-btn').click()
@@ -48,7 +48,7 @@ test.describe('Gestion des rôles admin', () => {
 
   test('un compte avec le rôle admin ne peut pas se retirer lui-même ni changer son propre rôle', async ({ page }) => {
     await loginAsAdmin(page)
-    await page.locator('.admin-btn-secondary', { hasText: 'Admins' }).click()
+    await cliquerOutil(page, 'Admins')
 
     const ownRow = page.locator('.admin-mgr-row', { hasText: 'ci-admin@tests.fr' })
     await expect(ownRow).toBeVisible({ timeout: 3000 })

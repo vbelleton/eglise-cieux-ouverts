@@ -1,11 +1,11 @@
 import { test, expect } from '@playwright/test'
-import { loginAsAdmin } from './helpers/admin'
+import { loginAsAdmin, cliquerOutil } from './helpers/admin'
 
 // Écran 🛟 Sauvegardes : en test, Firestore factice et coffre en mémoire
 // (server/utils/sauvegarde-sources.ts). Le moteur est couvert par tests/unit/sauvegarde.spec.ts.
 test('🛟 Sauvegardes : sauvegarder maintenant puis télécharger', async ({ page }) => {
   await loginAsAdmin(page)
-  await page.locator('button[title="Sauvegardes du contenu du site"]').click()
+  await cliquerOutil(page, page.locator('button[title="Sauvegardes du contenu du site"]'))
   const fenetre = page.getByRole('dialog', { name: '🛟 Sauvegardes' })
   await expect(fenetre).toContainText('chaque dimanche')
 

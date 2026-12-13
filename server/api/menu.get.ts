@@ -1,6 +1,12 @@
 import { getFirestoreConfig, getAccessToken, getFirestoreDoc, parseFirestoreDoc, setFirestoreDoc } from '../utils/firebase'
 import { choisirLogoEnTete, valeurLogoEnTete } from '../../utils/logoEnTete.js'
 
+// Dernier menu lu avec succès dans cet isolat. Sur un isolat froid, la lecture
+// Firestore échoue parfois : l'en-tête rendu côté serveur n'avait alors aucun
+// menu, et ses liens restaient masqués jusqu'au chargement complet du JS
+// (plusieurs secondes sur téléphone). On ressert la dernière copie connue.
+let dernierMenu: { menuItems: any; menuBgImage: string; logoEnTete: any } | null = null
+
 export default defineEventHandler(async (event) => {
   // En mode test, sert le mock RAM — le menu réel de production ne doit
   // jamais être lu/écrit pendant un run de tests ou une session de dev mockée
@@ -43,12 +49,17 @@ export default defineEventHandler(async (event) => {
     // le lire depuis /api/settings coûterait un appel de fonction de plus par
     // page vue sur le quota Cloudflare. Copie de settings/config, tenue à jour
     // par PUT /api/settings (voir index.put.ts).
-    return {
+    dernierMenu = {
       menuItems: data?.menuItems || null,
       menuBgImage: data?.menuBgImage || '',
       logoEnTete,
     }
+    return dernierMenu
   } catch (err: any) {
+    if (dernierMenu) {
+      console.warn('[menu] lecture Firestore échouée, dernière copie servie :', err?.message || err)
+      return dernierMenu
+    }
     throw createError({ statusCode: 500, message: `Erreur chargement menu: ${err.message || err}` })
   }
 })

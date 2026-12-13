@@ -115,9 +115,14 @@ export default defineNuxtConfig({
     strict: false,
     shim: false
   },
+  // Pas de `global: true` : il enregistrait TOUS les composants (barre d'admin,
+  // médiathèque, éditeur d'événements…) au démarrage de chaque page, donc les
+  // téléchargeait chez chaque visiteur avant que la page ne réagisse (≈ 8 s
+  // sur un téléphone en 4G moyenne, 13/12/2026). Les composants d'admin du
+  // layout sont en `Lazy…` : chargés seulement à l'entrée en mode admin.
   components: [
-    { path: '~/components', global: true },
-    { path: '~/components/editor', global: true }
+    { path: '~/components' },
+    { path: '~/components/editor', pathPrefix: false }
   ],
   nitro: {
     preset: process.env.PW_TEST === '1' ? 'node-server' : 'cloudflare-pages',
@@ -135,6 +140,13 @@ export default defineNuxtConfig({
     },
   },
   hooks: {
+    // Aucun `prefetch` des morceaux chargés à la demande : sur téléphone, la
+    // salle VR (three.js, 367 Ko) et tous les blocs étaient téléchargés en
+    // tâche de fond dès la première page, au détriment de l'agenda et des
+    // images. Les pages du menu restent préchargées (SiteHeader, prechargerPage).
+    'build:manifest': (manifest) => {
+      for (const cle in manifest) manifest[cle].prefetch = false
+    },
     'build:before': async () => {
       const { mkdirSync, writeFileSync } = await import('node:fs')
       mkdirSync('.nuxt/dist/server', { recursive: true })

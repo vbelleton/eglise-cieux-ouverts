@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { resetMock } from './helpers/reset'
-import { loginAsAdmin } from './helpers/admin'
+import { loginAsAdmin, cliquerOutil } from './helpers/admin'
 
 // Événements mis en évidence depuis l'admin (champ `color` du Worker) :
 // la Célébration de Noël en rouge vif, le culte de baptême en bleu, pour
@@ -55,7 +55,7 @@ test('admin : la mise en évidence se relit et s\'envoie dans `color`', async ({
     return route.fulfill({ json: [{ ...EVENEMENTS[1], start_date: '2099-12-13' }] })
   })
   await loginAsAdmin(page)
-  await page.locator('button[title="Gérer les événements"]').click()
+  await cliquerOutil(page, page.locator('button[title="Gérer les événements"]'))
   await page.locator('.event-row', { hasText: 'Célébration de Noël' }).click()
   const choix = page.getByTestId('event-couleur')
   await expect(choix).toHaveValue('#e11d2e')

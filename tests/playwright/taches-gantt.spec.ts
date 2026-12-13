@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { loginAsAdmin } from './helpers/admin'
+import { loginAsAdmin, cliquerOutil } from './helpers/admin'
 import { resetMock } from './helpers/reset'
 
 /** Vue frise (Gantt) du tableau des tâches. */
@@ -22,7 +22,7 @@ async function creer(request: any, titre: string, champs: Record<string, unknown
 
 async function ouvrirFrise(page: any) {
   await loginAsAdmin(page)
-  await page.locator('.admin-btn-secondary', { hasText: 'Tâches' }).click()
+  await cliquerOutil(page, 'Tâches')
   await expect(page.locator('.taches-modal')).toBeVisible({ timeout: 5000 })
   await page.locator('.taches-vue', { hasText: 'Frise' }).click()
 }
@@ -86,7 +86,7 @@ test.describe('Frise des tâches', () => {
     await creer(request, 'Tache a dater')
 
     await loginAsAdmin(page)
-    await page.locator('.admin-btn-secondary', { hasText: 'Tâches' }).click()
+    await cliquerOutil(page, 'Tâches')
     const carte = page.locator('.taches-carte', { hasText: 'Tache a dater' })
     await expect(carte).toBeVisible({ timeout: 5000 })
 

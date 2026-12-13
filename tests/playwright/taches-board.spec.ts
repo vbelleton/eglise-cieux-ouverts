@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { loginAsAdmin } from './helpers/admin'
+import { loginAsAdmin, cliquerOutil } from './helpers/admin'
 import { resetMock } from './helpers/reset'
 
 /** Tableau des tâches côté interface admin (Kanban). */
@@ -10,7 +10,7 @@ test.describe('Tableau des tâches', () => {
 
   async function ouvrirTableau(page: any) {
     await loginAsAdmin(page)
-    await page.locator('.admin-btn-secondary', { hasText: 'Tâches' }).click()
+    await cliquerOutil(page, 'Tâches')
     await expect(page.locator('.taches-modal')).toBeVisible({ timeout: 5000 })
   }
 

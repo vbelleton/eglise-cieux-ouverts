@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { loginAsAdmin } from './helpers/admin'
+import { loginAsAdmin, cliquerOutil } from './helpers/admin'
 import { resetMock } from './helpers/reset'
 
 /**
@@ -105,7 +105,7 @@ test.describe('Sources transformables en tâche', () => {
     await creerDemande(request, 'Revoir le bloc galerie')
 
     await loginAsAdmin(page)
-    await page.locator('.admin-btn-secondary', { hasText: 'Tâches' }).click()
+    await cliquerOutil(page, 'Tâches')
     await expect(page.locator('.taches-modal')).toBeVisible({ timeout: 5000 })
 
     const item = page.locator('.taches-source-item', { hasText: 'Revoir le bloc galerie' })
@@ -212,7 +212,7 @@ test.describe('Événements et attribution', () => {
     await request.post('/api/taches', { headers: ADMIN, data: { titre: 'Preparer accueil dimanche', source: 'service' } })
 
     await loginAsAdmin(page)
-    await page.locator('.admin-btn-secondary', { hasText: 'Tâches' }).click()
+    await cliquerOutil(page, 'Tâches')
     await expect(page.locator('.taches-modal')).toBeVisible({ timeout: 5000 })
 
     const carte = page.locator('.taches-carte', { hasText: 'Preparer accueil dimanche' })

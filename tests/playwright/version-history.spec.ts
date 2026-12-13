@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { loginAsAdmin } from './helpers/admin'
+import { loginAsAdmin, cliquerOutil } from './helpers/admin'
 import { resetMock } from './helpers/reset'
 
 /**
@@ -38,9 +38,7 @@ test.describe('Historique des versions', () => {
 
     // Avec le statut « Modifications… » affiché, la barre ne tient plus dans
     // 1280 px : ses outils passent alors dans le menu ☰.
-    const menuPlus = page.locator('.admin-btn-plus')
-    if (await menuPlus.isVisible()) await menuPlus.click()
-    await page.locator('.admin-btn-secondary', { hasText: 'Versions' }).click()
+    await cliquerOutil(page, 'Versions')
     // Chaque sauvegarde qui change les blocs crée une version — 2 saves = 2
     // versions (la 1ère snapshotte l'état initial, la 2e "Titre version 1").
     await expect(page.locator('.version-item')).toHaveCount(2, { timeout: 3000 })

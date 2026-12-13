@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { loginAsAdmin } from './helpers/admin'
+import { loginAsAdmin, cliquerOutil } from './helpers/admin'
 import { resetMock } from './helpers/reset'
 
 /**
@@ -25,7 +25,7 @@ test.describe('Demandes développeur', () => {
     await expect(page.locator('.admin-comment-actions button', { hasText: 'Marquer résolu' })).toBeVisible({ timeout: 3000 })
     await expect(page.locator('.dev-comment-badge')).toBeVisible()
 
-    await page.locator('.admin-btn-secondary', { hasText: 'Demandes' }).click()
+    await cliquerOutil(page, 'Demandes')
     await expect(page.getByText('J\'aimerais un compteur ici')).toBeVisible({ timeout: 3000 })
     await expect(page.getByText('accueil —')).toBeVisible()
   })
@@ -42,7 +42,7 @@ test.describe('Demandes développeur', () => {
     await expect(page.locator('.admin-comment-resolved-note')).toBeVisible({ timeout: 3000 })
     await expect(page.locator('.dev-comment-badge')).toHaveCount(0)
 
-    await page.locator('.admin-btn-secondary', { hasText: 'Demandes' }).click()
+    await cliquerOutil(page, 'Demandes')
     await expect(page.locator('.version-item.comment-resolved')).toBeVisible({ timeout: 3000 })
   })
 
@@ -72,7 +72,7 @@ test.describe('Demandes développeur', () => {
 
     await page.goto('/?admin=true')
     await page.waitForSelector('.admin-toolbar', { timeout: 4000 })
-    await page.locator('.admin-btn-secondary', { hasText: 'Demandes' }).click()
+    await cliquerOutil(page, 'Demandes')
     await expect(page.getByText('Demande cross-page')).toBeVisible({ timeout: 3000 })
 
     await page.locator('.version-info', { hasText: 'Demande cross-page' }).click()

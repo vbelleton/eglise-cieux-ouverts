@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { loginAsAdmin } from './helpers/admin'
+import { loginAsAdmin, cliquerOutil } from './helpers/admin'
 import { resetMock } from './helpers/reset'
 
 /**
@@ -27,7 +27,7 @@ test.describe('Messages de contact', () => {
     await expect(page.locator('.success-msg')).toBeVisible({ timeout: 5000 })
 
     await loginAsAdmin(page)
-    await page.locator('.admin-btn-secondary', { hasText: 'Messages' }).click()
+    await cliquerOutil(page, 'Messages')
     await expect(page.getByText('Jean Dupont')).toBeVisible({ timeout: 3000 })
     await expect(page.getByText('jean.dupont@example.com')).toBeVisible()
     await expect(page.getByText('informations sur les cultes')).toBeVisible()
@@ -44,7 +44,7 @@ test.describe('Messages de contact', () => {
     await loginAsAdmin(page)
     await expect(page.locator('.admin-btn-secondary', { hasText: 'Messages' }).locator('.admin-msg-count')).toHaveText('1', { timeout: 3000 })
 
-    await page.locator('.admin-btn-secondary', { hasText: 'Messages' }).click()
+    await cliquerOutil(page, 'Messages')
     await page.locator('.version-item', { hasText: 'Marie Martin' }).locator('button', { hasText: '✓ Lu' }).click()
     await expect(page.locator('.version-item', { hasText: 'Marie Martin' }).locator('button', { hasText: '↺ Non lu' })).toBeVisible({ timeout: 3000 })
   })
@@ -58,7 +58,7 @@ test.describe('Messages de contact', () => {
     })
 
     await loginAsAdmin(page)
-    await page.locator('.admin-btn-secondary', { hasText: 'Messages' }).click()
+    await cliquerOutil(page, 'Messages')
 
     const item = page.locator('.version-item', { hasText: 'Lucie Bernard' })
     await expect(item).toBeVisible({ timeout: 3000 })
@@ -94,7 +94,7 @@ test.describe('Messages de contact', () => {
     await request.put(`/api/contacts/${cible.id}`, { data: { status: 'archived' } })
 
     await loginAsAdmin(page)
-    await page.locator('.admin-btn-secondary', { hasText: 'Messages' }).click()
+    await cliquerOutil(page, 'Messages')
     await expect(page.locator('.version-item', { hasText: 'Ancien Archivé' })).toBeVisible({ timeout: 3000 })
   })
 })

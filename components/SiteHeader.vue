@@ -176,6 +176,12 @@ let preloadTimer = null;
 function prechargeMenu() {
     if (adminMode.value) return;
     const lancer = () => {
+        // Photo de fond du menu téléphone : demandée d'avance, sinon elle
+        // n'arrive qu'au premier toucher du ☰ et le panneau s'affiche sans elle.
+        if (window.matchMedia?.("(max-width: 768px)").matches) {
+            const fond = menuBgStyle.value.backgroundImage.match(/url\("(.+)"\)/)?.[1];
+            if (fond) new Image().src = fond;
+        }
         for (const item of navItems.value) {
             prechargerPage(item.to);
             for (const sub of item.children || []) prechargerPage(sub.to);
@@ -968,9 +974,14 @@ onUnmounted(() => {
     .site-header.menu-open .logo {
         filter: brightness(0) invert(1);
     }
+    /* Même hauteur que le panneau du menu (top: 52px) et que .header-spacer :
+       avec 48 px, une bande de 4 px laissait voir la page entre la barre bleue
+       et le panneau — un texte « qu'on devine » qui bougeait avec le défilement. */
     .header-inner {
         padding: 10px 16px;
         gap: 12px;
+        min-height: 52px;
+        box-sizing: border-box;
     }
     .logo {
         height: 28px;
@@ -984,6 +995,10 @@ onUnmounted(() => {
         left: 0;
         right: 0;
         bottom: 0;
+        /* Fond opaque sous la photo : tant qu'elle n'est pas arrivée (premier
+           toucher, réseau mobile), le voile à 90 % laissait voir la page
+           derrière le menu (grand logo de l'accueil, textes). */
+        background-color: #06305c;
         background-size: cover;
         background-position: center center;
         background-repeat: no-repeat;

@@ -137,6 +137,8 @@ test.describe('Inscription au Parcours Alpha', () => {
     await bloc.getByLabel('Nom *', { exact: true }).fill('Test')
     await bloc.getByLabel('E-mail *').fill('marie@example.com')
     await bloc.getByLabel('Téléphone *').fill('06 12 34 56 78')
+    // Page enregistrée avant l'ajout du champ : il apparaît quand même (défaut du bloc).
+    await bloc.getByLabel(/Allergies ou régime alimentaire/).fill('Sans gluten')
     await bloc.getByRole('checkbox').check()
     await page.waitForTimeout(2600)
     await bloc.getByRole('button', { name: "Je m'inscris" }).click()
@@ -146,6 +148,7 @@ test.describe('Inscription au Parcours Alpha', () => {
     const { contacts } = await res.json()
     const c = contacts.find((x: any) => x.email === 'marie@example.com')
     expect(c.telephone).toBe('06 12 34 56 78')
+    expect(c.allergies).toBe('Sans gluten')
     expect(c.parcours).toBeTruthy()
   })
 

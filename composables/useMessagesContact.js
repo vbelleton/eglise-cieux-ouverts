@@ -32,9 +32,9 @@ export function useMessagesContact({ isAdminUser, getFirebaseToken, showToast, c
       if (/^[=+\-@]/.test(t)) t = "'" + t
       return `"${t.replace(/"/g, '""')}"`
     }
-    const lignes = [['Date', 'Parcours', 'Prénom', 'Nom', 'E-mail', 'Téléphone', 'Adresse', 'Message']]
+    const lignes = [['Date', 'Parcours', 'Prénom', 'Nom', 'E-mail', 'Téléphone', 'Adresse', 'Allergies', 'Message']]
     for (const m of [...alphaInscrits.value].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))) {
-      lignes.push([new Date(m.createdAt).toLocaleString('fr-FR'), m.parcours, m.prenom, m.nom, m.email, m.telephone, m.adresse, m.message])
+      lignes.push([new Date(m.createdAt).toLocaleString('fr-FR'), m.parcours, m.prenom, m.nom, m.email, m.telephone, m.adresse, m.allergies, m.message])
     }
     const csv = '\ufeff' + lignes.map(l => l.map(cellule).join(';')).join('\r\n')
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))

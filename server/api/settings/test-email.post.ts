@@ -1,6 +1,7 @@
 import { getFirestoreConfig, getAccessToken, getFirestoreDoc, parseFirestoreDoc } from '../../utils/firebase'
 import { requireAdmin } from '../../utils/firebase-admin'
 import { sendEmail } from '../../utils/send-email'
+import { destinatairesNotification } from '../../../utils/destinatairesFormulaires.js'
 
 // Bouton « Envoyer un email de test » de ⚙️ Config. Le formulaire de contact
 // n'échoue jamais à cause de l'email (le message est déjà enregistré) : un
@@ -15,14 +16,16 @@ export default defineEventHandler(async (event) => {
   let destinataires: string[] = []
   if (isTest) {
     const { getSettings } = await import('../../utils/firestore-mock.js')
-    destinataires = getSettings().contactEmails || []
+    destinataires = destinatairesNotification(getSettings(), true)
   } else {
     const config = getFirestoreConfig(event)
     if (!config) throw createError({ statusCode: 500, message: 'Firestore non configuré' })
     const accessToken = await getAccessToken(config.clientEmail, config.privateKey)
     const doc = await getFirestoreDoc(config.projectId, accessToken, 'settings', 'config')
     const data = doc ? parseFirestoreDoc(doc) : null
-    destinataires = data?.contactEmails?.length ? data.contactEmails : data?.contactEmail ? [data.contactEmail] : []
+    // Contacts + « Emails en plus pour les inscriptions Alpha » : le test
+    // couvre ainsi toutes les adresses qu'une inscription Alpha atteint.
+    destinataires = destinatairesNotification(data, true)
   }
 
   if (!destinataires.length) {
@@ -31,8 +34,8 @@ export default defineEventHandler(async (event) => {
 
   const resultat = await sendEmail({
     to: destinataires,
-    subject: 'Test du formulaire de contact',
-    html: '<p>Cet email de test confirme que les messages du formulaire de contact du site arrivent bien à cette adresse.</p>',
+    subject: 'Test des formulaires du site (contact et inscription Alpha)',
+    html: '<p>Cet email de test confirme que les messages des formulaires du site (contact et/ou inscription au Parcours Alpha) arrivent bien à cette adresse.</p>',
   })
   if (!resultat.ok) console.error('[test-email] échec :', resultat.error)
   return { ok: resultat.ok, destinataires, erreur: resultat.ok ? null : resultat.error }

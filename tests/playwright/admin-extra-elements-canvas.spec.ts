@@ -490,6 +490,10 @@ test.describe('« Rendre déplaçable » — promouvoir un champ existant en él
     // texte brut par .bee-text. Un kind 'richtext' dédié le rend via v-html
     // (sanitizeHtml), comme BlockRichText.vue en position fixe.
     const errors = collectErrors(page)
+    // Le bloc agenda de /test-blocks lit le vrai Worker d'événements : l'affiche
+    // d'un événement imminent (téléversée en prod, absente du serveur de test)
+    // répondait 404 et faisait échouer ce test sans rapport avec le champ richtext.
+    await page.route('**/api/church-events*', (r) => r.fulfill({ json: [] }))
     await page.goto('/test-blocks?admin=true')
     await page.waitForSelector('.block-wrapper[data-block-type="richText"]', { timeout: 10000 })
     await page.locator('.block-wrapper[data-block-type="richText"]').click()

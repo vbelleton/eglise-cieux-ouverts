@@ -355,6 +355,8 @@
     "labelEmail": "E-mail",
     "labelTelephone": "Téléphone",
     "labelAdresse": "Adresse postale (facultatif)",
+    "showAllergies": true,
+    "labelAllergies": "Allergies ou régime alimentaire (facultatif)",
     "showMessage": true,
     "labelMessage": "Un mot pour nous (facultatif)",
     "consentText": "J'accepte que mes coordonnées soient utilisées pour organiser le parcours. Elles sont conservées jusqu'à la fin du parcours, puis supprimées sous trois mois.",

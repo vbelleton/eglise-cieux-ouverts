@@ -43,6 +43,10 @@
           <span>{{ labelAdresse }}</span>
           <input v-model="form.adresse" name="adresse" type="text" autocomplete="street-address" maxlength="300" :disabled="sending" />
         </label>
+        <label v-if="showAllergies" class="ia-field">
+          <span>{{ labelAllergies }}</span>
+          <input v-model="form.allergies" name="allergies" type="text" maxlength="300" placeholder="Ex. : sans gluten, allergie aux arachides, végétarien…" :disabled="sending" />
+        </label>
         <label v-if="showMessage" class="ia-field">
           <span>{{ labelMessage }}</span>
           <textarea v-model="form.message" name="message" rows="3" maxlength="2000" :disabled="sending"></textarea>
@@ -80,6 +84,8 @@ const props = defineProps({
   labelEmail: { type: String, default: 'E-mail' },
   labelTelephone: { type: String, default: 'Téléphone' },
   labelAdresse: { type: String, default: 'Adresse postale (facultatif)' },
+  showAllergies: { type: Boolean, default: true },
+  labelAllergies: { type: String, default: 'Allergies ou régime alimentaire (facultatif)' },
   showMessage: { type: Boolean, default: true },
   labelMessage: { type: String, default: 'Un mot pour nous (facultatif)' },
   consentText: { type: String, default: '' },
@@ -119,7 +125,7 @@ const visibilityClasses = computed(() => ({
   'hide-desktop': props.visibility.desktop === false,
 }))
 
-const vide = () => ({ prenom: '', nom: '', email: '', telephone: '', adresse: '', message: '', consent: false, website: '' })
+const vide = () => ({ prenom: '', nom: '', email: '', telephone: '', adresse: '', allergies: '', message: '', consent: false, website: '' })
 const form = ref(vide())
 const sending = ref(false)
 // Retour d'un envoi fait SANS JavaScript (?envoi=…&formulaire=alpha) :
@@ -157,6 +163,7 @@ async function submitForm() {
     email: f.email.trim().toLowerCase(),
     telephone: f.telephone.trim(),
     adresse: f.adresse.trim(),
+    allergies: f.allergies.trim(),
     message: f.message.trim(),
   }
   if (!data.prenom || !data.nom || !data.email || !data.telephone) {

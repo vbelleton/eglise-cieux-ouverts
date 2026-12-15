@@ -24,7 +24,7 @@
 // Changer VERSION à chaque modification de ce fichier qui touche aux caches :
 // l'activation supprime les caches d'une autre version.
 
-const VERSION = 'v4'
+const VERSION = 'v5'
 const CACHE_PAGES = `pages-${VERSION}`
 const CACHE_ASSETS = `assets-${VERSION}`
 const CACHE_DATA = `data-${VERSION}`
@@ -192,6 +192,9 @@ self.addEventListener('fetch', (event) => {
 
   const memeOrigine = url.origin === self.location.origin
   if (memeOrigine && (url.pathname === '/version.txt' || url.pathname === '/sw.js')) return
+  // Flux d'abonnement calendrier (/agenda.ics) : lu par les applications
+  // d'agenda, jamais servi depuis le cache des pages (copie périmée).
+  if (memeOrigine && url.pathname.endsWith('.ics')) return
 
   // Requêtes sans intérêt hors ligne : on ne les intercepte pas du tout.
   let strategie = null

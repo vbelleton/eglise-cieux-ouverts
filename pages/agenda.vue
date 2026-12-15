@@ -3,6 +3,14 @@
     <section class="agenda-header">
       <h1 class="agenda-title">Agenda</h1>
       <p class="agenda-subtitle">Retrouvez tous les événements à venir</p>
+      <!-- Flux iCal (server/routes/agenda.ics.ts) : l'agenda de l'église dans
+           celui du visiteur, mis à jour tout seul. Liens simples, rendus côté
+           serveur : utilisables sans JavaScript. -->
+      <div class="abonnement" data-testid="abonnement-agenda">
+        <a class="btn-subscribe" :href="abonnement.webcal" data-testid="abonnement-webcal"><span aria-hidden="true">📅</span> S'abonner au calendrier</a>
+        <a class="lien-google" :href="abonnement.google" target="_blank" rel="noopener" data-testid="abonnement-google">Ajouter à Google Calendar</a>
+        <p class="abonnement-aide">Nos événements dans votre agenda (téléphone, Apple, Outlook, Google), mis à jour tout seuls. Adresse : <a :href="abonnement.https" class="abonnement-url">{{ abonnement.https }}</a></p>
+      </div>
     </section>
 
     <section v-if="vuePrete && !loading" class="agenda-calendar js-only">
@@ -339,6 +347,7 @@ import { modelePourImage } from '~/utils/posterTemplates.js'
 import { sanitizeHtml as sanitizeHtmlXss } from '~/utils/sanitize'
 import { estTermine, libelleRecurrence, regrouperCartes, couleurLisible } from '~/utils/churchEvents.js'
 import { texteEvenement, texteSemaine, fichierIcs, nomFichierIcs } from '~/utils/partagerEvenement.js'
+import { liensAbonnement } from '~/utils/agendaIcs.js'
 
 
 usePageSeo({
@@ -351,6 +360,7 @@ usePageSeo({
 // par défaut sur le futur (usage SiteHeader/event-list) ; ici c'est
 // nextEvents (vue "Prochain") qui applique son propre filtre >= aujourd'hui.
 const { evenements, loading, erreur } = useChurchEvents({ futureOnly: false })
+const abonnement = liensAbonnement(useRuntimeConfig().public.SITE_URL)
 prechargerEvenements()
 const currentDate = ref(new Date())
 // Instant de référence de la vue « Prochain », rafraîchi chaque minute : un
@@ -842,8 +852,14 @@ function formatDayModalDate(date) {
 .color-green { background: #047857; }
 .calendar-footer { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; border-top: 1px solid #e5e7eb; margin-top: 0; }
 .tz-label { font-size: 0.82em; color: #6b7280; }
-.btn-subscribe { display: inline-block; padding: 10px 24px; background: #ef4444; color: white; font-size: 0.9em; font-weight: 700; border-radius: 8px; text-decoration: none; transition: background 0.2s; }
-.btn-subscribe:hover { background: #dc2626; }
+/* Abonnement au flux iCal */
+.abonnement { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 16px 0 0; }
+.btn-subscribe { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 10px 22px; background: #2563eb; color: #fff; font-size: 0.95em; font-weight: 700; border-radius: 8px; text-decoration: none; transition: background 0.2s; }
+.btn-subscribe:hover { background: #1d4ed8; }
+.btn-subscribe:focus-visible, .lien-google:focus-visible { outline: 2px solid #1e3a8a; outline-offset: 2px; }
+.lien-google { display: inline-flex; align-items: center; min-height: 44px; color: #1d4ed8; font-weight: 600; font-size: 0.92em; }
+.abonnement-aide { flex: 1 1 100%; margin: 0; font-size: 0.8em; color: #6b7280; }
+.abonnement-url { color: #4b5563; word-break: break-all; }
 
 /* Prochain */
 .next-events { display: flex; flex-direction: column; gap: 12px; }
@@ -987,6 +1003,9 @@ function formatDayModalDate(date) {
 
 @media (max-width: 768px) {
   .agenda-header { padding: 30px 16px 16px; }
+  .abonnement { gap: 6px 14px; margin-top: 12px; }
+  .btn-subscribe { padding: 8px 16px; font-size: 0.9em; }
+  .lien-google { font-size: 0.88em; }
   .agenda-title { font-size: 2em; }
   .agenda-calendar { padding: 0 8px 30px; }
   .day-cell { min-height: 70px; padding: 4px; }

@@ -111,7 +111,7 @@ export function intervalleSemaines(n) {
   return Math.min(INTERVALLE_SEMAINES_MAX, Math.max(INTERVALLE_SEMAINES_MIN, v))
 }
 
-function weeklyRule(rp, start) {
+export function weeklyRule(rp, start) {
   if (rp === 'week') return { days: [start.getDay()], interval: 1 }
   if (rp === 'biweek') return { days: [start.getDay()], interval: 2 }
   const parts = rp.split(':')

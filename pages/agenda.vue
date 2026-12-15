@@ -213,6 +213,15 @@
          aucune liste — donc aucun message de liste vide — n'est rendue. -->
     <div v-else-if="erreur" class="loading-msg">Les événements n'ont pas pu être chargés. Réessayez dans un instant.</div>
 
+    <!-- Flux iCal (server/routes/agenda.ics.ts) : discret, en bas de page.
+         Liens simples rendus côté serveur, utilisables sans JavaScript. -->
+    <p class="abonnement" data-testid="abonnement-agenda">
+      <span aria-hidden="true">📅</span> Recevoir l'agenda dans votre calendrier :
+      <a :href="abonnement.webcal" data-testid="abonnement-webcal">S'abonner au calendrier</a>
+      <span aria-hidden="true">·</span>
+      <a :href="abonnement.google" target="_blank" rel="noopener" data-testid="abonnement-google">Ajouter à Google Calendar</a>
+    </p>
+
     <EventModal
     v-if="eventModal.open && eventModal.event"
     v-model="eventModal.open"
@@ -339,6 +348,7 @@ import { modelePourImage } from '~/utils/posterTemplates.js'
 import { sanitizeHtml as sanitizeHtmlXss } from '~/utils/sanitize'
 import { estTermine, libelleRecurrence, regrouperCartes, couleurLisible } from '~/utils/churchEvents.js'
 import { texteEvenement, texteSemaine, fichierIcs, nomFichierIcs } from '~/utils/partagerEvenement.js'
+import { liensAbonnement } from '~/utils/agendaIcs.js'
 
 
 usePageSeo({
@@ -351,6 +361,7 @@ usePageSeo({
 // par défaut sur le futur (usage SiteHeader/event-list) ; ici c'est
 // nextEvents (vue "Prochain") qui applique son propre filtre >= aujourd'hui.
 const { evenements, loading, erreur } = useChurchEvents({ futureOnly: false })
+const abonnement = liensAbonnement(useRuntimeConfig().public.SITE_URL)
 prechargerEvenements()
 const currentDate = ref(new Date())
 // Instant de référence de la vue « Prochain », rafraîchi chaque minute : un
@@ -842,8 +853,11 @@ function formatDayModalDate(date) {
 .color-green { background: #047857; }
 .calendar-footer { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; border-top: 1px solid #e5e7eb; margin-top: 0; }
 .tz-label { font-size: 0.82em; color: #6b7280; }
-.btn-subscribe { display: inline-block; padding: 10px 24px; background: #ef4444; color: white; font-size: 0.9em; font-weight: 700; border-radius: 8px; text-decoration: none; transition: background 0.2s; }
-.btn-subscribe:hover { background: #dc2626; }
+/* Abonnement au flux iCal : discret, en bas de page */
+.abonnement { margin: 0; padding: 18px 24px 28px; border-top: 1px solid #f3f4f6; text-align: center; font-size: 0.82em; color: #6b7280; line-height: 2; }
+.abonnement a { color: #4b5563; text-decoration: underline; text-underline-offset: 2px; padding: 8px 2px; }
+.abonnement a:hover { color: #1d4ed8; }
+.abonnement a:focus-visible { outline: 2px solid #1e3a8a; outline-offset: 2px; border-radius: 2px; }
 
 /* Prochain */
 .next-events { display: flex; flex-direction: column; gap: 12px; }

@@ -215,12 +215,15 @@
 
     <!-- Flux iCal (server/routes/agenda.ics.ts) : discret, en bas de page.
          Liens simples rendus côté serveur, utilisables sans JavaScript. -->
-    <p class="abonnement" data-testid="abonnement-agenda">
-      <span aria-hidden="true">📅</span> Recevoir l'agenda dans votre calendrier :
-      <a :href="abonnement.webcal" data-testid="abonnement-webcal">S'abonner au calendrier</a>
-      <span aria-hidden="true">·</span>
-      <a :href="abonnement.google" target="_blank" rel="noopener" data-testid="abonnement-google">Ajouter à Google Calendar</a>
-    </p>
+    <section class="abonnement" data-testid="abonnement-agenda" aria-labelledby="abonnement-titre">
+      <p class="abonnement-titre" id="abonnement-titre"><span aria-hidden="true">📅</span> Ajouter tout l'agenda à mon calendrier</p>
+      <p class="abonnement-texte">Il se met à jour automatiquement.</p>
+      <p class="abonnement-liens">
+        <a :href="abonnement.google" target="_blank" rel="noopener" data-testid="abonnement-google">Google Agenda</a>
+        <span aria-hidden="true">·</span>
+        <a :href="abonnement.webcal" data-testid="abonnement-webcal">iPhone, Mac, Outlook</a>
+      </p>
+    </section>
 
     <EventModal
     v-if="eventModal.open && eventModal.event"
@@ -260,10 +263,10 @@
         </div>
         <div class="event-modal-partage">
           <p class="partage-titre">Partager cet événement</p>
-          <p class="partage-aide">Envoyez-le à quelqu'un par SMS, ou gardez-le dans l'agenda de votre téléphone.</p>
+          <p class="partage-aide">Envoyez-le à quelqu'un par SMS, ou gardez-le dans l'agenda de votre téléphone (une copie : elle ne suit pas les changements de date).</p>
           <div class="partage-boutons">
             <button type="button" class="btn-partage" data-testid="copier-evenement" @click="copierEvenement"><span aria-hidden="true">📋</span> Copier pour un message</button>
-            <button type="button" class="btn-partage" data-testid="ajouter-agenda" @click="ajouterALAgenda"><span aria-hidden="true">📆</span> Ajouter à mon agenda</button>
+            <button type="button" class="btn-partage" data-testid="ajouter-agenda" @click="ajouterALAgenda"><span aria-hidden="true">📆</span> Ajouter cet événement à mon agenda</button>
           </div>
           <p class="event-modal-partage-msg" role="status" aria-live="polite">{{ messagePartage }}</p>
         </div>
@@ -854,7 +857,12 @@ function formatDayModalDate(date) {
 .calendar-footer { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; border-top: 1px solid #e5e7eb; margin-top: 0; }
 .tz-label { font-size: 0.82em; color: #6b7280; }
 /* Abonnement au flux iCal : discret, en bas de page */
-.abonnement { margin: 0; padding: 18px 24px 28px; border-top: 1px solid #f3f4f6; text-align: center; font-size: 0.82em; color: #6b7280; line-height: 2; }
+.abonnement { margin: 0; padding: 12px 24px 18px; border-top: 1px solid #f3f4f6; text-align: center; font-size: 0.82em; color: #6b7280; line-height: 1.5; }
+.abonnement p { margin: 0; }
+.abonnement-titre { font-weight: 600; color: #4b5563; }
+.abonnement-texte { max-width: 34em; margin: 2px auto 0 !important; }
+.abonnement-liens { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 10px; line-height: 2; }
+.abonnement-liens a { white-space: nowrap; }
 .abonnement a { color: #4b5563; text-decoration: underline; text-underline-offset: 2px; padding: 8px 2px; }
 .abonnement a:hover { color: #1d4ed8; }
 .abonnement a:focus-visible { outline: 2px solid #1e3a8a; outline-offset: 2px; border-radius: 2px; }

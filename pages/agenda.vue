@@ -217,16 +217,12 @@
          Liens simples rendus côté serveur, utilisables sans JavaScript. -->
     <section class="abonnement" data-testid="abonnement-agenda" aria-labelledby="abonnement-titre">
       <p class="abonnement-titre" id="abonnement-titre"><span aria-hidden="true">📅</span> Suivre tout l'agenda de l'église</p>
-      <p class="abonnement-texte">Dans votre agenda, mis à jour tout seul.</p>
+      <p class="abonnement-texte">Dans votre agenda, mis à jour tout seul (Google peut mettre jusqu'à 24 h).</p>
       <p class="abonnement-liens">
         <a :href="abonnement.google" target="_blank" rel="noopener" data-testid="abonnement-google">Google Agenda</a>
         <span aria-hidden="true">·</span>
         <a :href="abonnement.webcal" data-testid="abonnement-webcal">iPhone, Mac, Outlook</a>
       </p>
-      <details class="abonnement-aide" data-testid="abonnement-aide">
-        <summary>Quelle différence avec « Ajouter cet événement à mon agenda » ?</summary>
-        <p>Dans la fenêtre d'un événement, « Ajouter cet événement à mon agenda » en garde <strong>une copie</strong> : elle ne bouge plus si nous changeons la date. Ici, vous suivez <strong>tout l'agenda</strong> : il se met à jour tout seul, mais Google peut mettre quelques heures (8 à 24 h) à afficher un changement.</p>
-      </details>
     </section>
 
     <EventModal
@@ -869,10 +865,7 @@ function formatDayModalDate(date) {
 .abonnement-liens a { white-space: nowrap; }
 .abonnement a { color: #4b5563; text-decoration: underline; text-underline-offset: 2px; padding: 8px 2px; }
 .abonnement a:hover { color: #1d4ed8; }
-.abonnement a:focus-visible, .abonnement summary:focus-visible { outline: 2px solid #1e3a8a; outline-offset: 2px; border-radius: 2px; }
-.abonnement-aide { max-width: 34em; margin: 2px auto 0; text-align: left; }
-.abonnement-aide summary { cursor: pointer; text-align: center; padding: 8px 0; text-decoration: underline; text-underline-offset: 2px; }
-.abonnement-aide p { padding: 4px 0 0; }
+.abonnement a:focus-visible { outline: 2px solid #1e3a8a; outline-offset: 2px; border-radius: 2px; }
 
 /* Prochain */
 .next-events { display: flex; flex-direction: column; gap: 12px; }

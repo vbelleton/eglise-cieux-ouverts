@@ -218,10 +218,10 @@
     <section class="abonnement" data-testid="abonnement-agenda" aria-labelledby="abonnement-titre">
       <p class="abonnement-titre" id="abonnement-titre"><span aria-hidden="true">📅</span> Suivre tout l'agenda de l'église</p>
       <p class="abonnement-texte">Tous nos événements s'affichent dans votre agenda et se mettent à jour tout seuls : nouveautés, changements de date, annulations.</p>
-      <p class="abonnement-liens">
-        <a :href="abonnement.google" target="_blank" rel="noopener" data-testid="abonnement-google">Suivre avec Google Agenda</a>
+      <p class="abonnement-liens"><span class="abonnement-pour">Choisissez votre agenda :</span>
+        <a :href="abonnement.google" target="_blank" rel="noopener" data-testid="abonnement-google">Google Agenda</a>
         <span aria-hidden="true">·</span>
-        <a :href="abonnement.webcal" data-testid="abonnement-webcal">Suivre avec Apple, Outlook…</a>
+        <a :href="abonnement.webcal" data-testid="abonnement-webcal">iPhone, Mac, Outlook</a>
       </p>
       <details class="abonnement-aide" data-testid="abonnement-aide">
         <summary>Quelle différence avec « Ajouter cet événement à mon agenda » ?</summary>
@@ -867,6 +867,7 @@ function formatDayModalDate(date) {
 .abonnement-texte { max-width: 34em; margin: 2px auto 0 !important; }
 .abonnement-liens { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 10px; line-height: 2; }
 .abonnement-liens a { white-space: nowrap; }
+.abonnement-pour { flex-basis: 100%; }
 .abonnement a { color: #4b5563; text-decoration: underline; text-underline-offset: 2px; padding: 8px 2px; }
 .abonnement a:hover { color: #1d4ed8; }
 .abonnement a:focus-visible, .abonnement summary:focus-visible { outline: 2px solid #1e3a8a; outline-offset: 2px; border-radius: 2px; }

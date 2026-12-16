@@ -216,8 +216,8 @@
     <!-- Flux iCal (server/routes/agenda.ics.ts) : discret, en bas de page.
          Liens simples rendus côté serveur, utilisables sans JavaScript. -->
     <section class="abonnement" data-testid="abonnement-agenda" aria-labelledby="abonnement-titre">
-      <p class="abonnement-titre" id="abonnement-titre"><span aria-hidden="true">📅</span> Suivre tout l'agenda de l'église</p>
-      <p class="abonnement-texte">Mis à jour tout seul (Google : jusqu'à 24 h).</p>
+      <p class="abonnement-titre" id="abonnement-titre"><span aria-hidden="true">📅</span> Ajouter tout l'agenda à mon calendrier</p>
+      <p class="abonnement-texte">Il se met à jour automatiquement.</p>
       <p class="abonnement-liens">
         <a :href="abonnement.google" target="_blank" rel="noopener" data-testid="abonnement-google">Google Agenda</a>
         <span aria-hidden="true">·</span>

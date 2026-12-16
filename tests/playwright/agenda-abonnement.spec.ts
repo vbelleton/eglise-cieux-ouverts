@@ -7,9 +7,11 @@ test.describe('Agenda — abonnement au calendrier', () => {
     const page = await ctx.newPage()
     await page.goto('/agenda')
     const webcal = page.getByTestId('abonnement-webcal')
-    await expect(webcal).toHaveText(/S'abonner au calendrier/)
+    await expect(webcal).toHaveText(/Suivre avec Apple, Outlook/)
     await expect(webcal).toHaveAttribute('href', /^webcal:\/\/[^/]+\/agenda\.ics$/)
     await expect(page.getByTestId('abonnement-google')).toHaveAttribute('href', /^https:\/\/calendar\.google\.com\/calendar\/render\?cid=webcal%3A%2F%2F.+%2Fagenda\.ics$/)
+    await expect(page.getByTestId('abonnement-agenda')).toContainText('Suivre tout l\'agenda de l\'église')
+    await expect(page.getByTestId('abonnement-google')).toHaveText(/Suivre avec Google Agenda/)
     await ctx.close()
   })
 

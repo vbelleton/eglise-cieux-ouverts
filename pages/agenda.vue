@@ -217,8 +217,8 @@
          Liens simples rendus côté serveur, utilisables sans JavaScript. -->
     <section class="abonnement" data-testid="abonnement-agenda" aria-labelledby="abonnement-titre">
       <p class="abonnement-titre" id="abonnement-titre"><span aria-hidden="true">📅</span> Suivre tout l'agenda de l'église</p>
-      <p class="abonnement-texte">Tous nos événements s'affichent dans votre agenda et se mettent à jour tout seuls : nouveautés, changements de date, annulations.</p>
-      <p class="abonnement-liens"><span class="abonnement-pour">Choisissez votre agenda :</span>
+      <p class="abonnement-texte">Dans votre agenda, mis à jour tout seul.</p>
+      <p class="abonnement-liens">
         <a :href="abonnement.google" target="_blank" rel="noopener" data-testid="abonnement-google">Google Agenda</a>
         <span aria-hidden="true">·</span>
         <a :href="abonnement.webcal" data-testid="abonnement-webcal">iPhone, Mac, Outlook</a>
@@ -861,13 +861,12 @@ function formatDayModalDate(date) {
 .calendar-footer { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; border-top: 1px solid #e5e7eb; margin-top: 0; }
 .tz-label { font-size: 0.82em; color: #6b7280; }
 /* Abonnement au flux iCal : discret, en bas de page */
-.abonnement { margin: 0; padding: 18px 24px 28px; border-top: 1px solid #f3f4f6; text-align: center; font-size: 0.82em; color: #6b7280; line-height: 1.5; }
+.abonnement { margin: 0; padding: 12px 24px 18px; border-top: 1px solid #f3f4f6; text-align: center; font-size: 0.82em; color: #6b7280; line-height: 1.5; }
 .abonnement p { margin: 0; }
 .abonnement-titre { font-weight: 600; color: #4b5563; }
 .abonnement-texte { max-width: 34em; margin: 2px auto 0 !important; }
 .abonnement-liens { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 10px; line-height: 2; }
 .abonnement-liens a { white-space: nowrap; }
-.abonnement-pour { flex-basis: 100%; }
 .abonnement a { color: #4b5563; text-decoration: underline; text-underline-offset: 2px; padding: 8px 2px; }
 .abonnement a:hover { color: #1d4ed8; }
 .abonnement a:focus-visible, .abonnement summary:focus-visible { outline: 2px solid #1e3a8a; outline-offset: 2px; border-radius: 2px; }

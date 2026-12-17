@@ -62,6 +62,16 @@ export function rechercherInscrits(inscrits, terme) {
   })
 }
 
+/** Valeurs saisies dans l'inscription ; à défaut (anciennes inscriptions), lues dans l'adresse. */
+export function codePostalEtVille(m) {
+  const cp = String(m?.codePostal || '').trim()
+  const vi = String(m?.ville || '').trim()
+  if (cp && vi) return { codePostal: cp, ville: vi }
+  const lu = decouperAdresse(m?.adresse)
+  return { codePostal: cp || lu.codePostal, ville: vi || lu.ville }
+}
+
+
 /**
  * Code postal et ville lus dans l'adresse saisie (un seul champ libre dans le
  * formulaire) : « 12 rue des Lilas, 29600 Morlaix » → 29600 / Morlaix ;
@@ -88,7 +98,7 @@ export function decouperAdresse(adresse) {
 /** Lignes de données (sans en-tête) dans l'ordre de COLONNES_INSCRITS. */
 export function lignesInscrits(inscrits) {
   return trierParDateCroissante(inscrits).map((m) => {
-    const { codePostal, ville } = decouperAdresse(m.adresse)
+    const { codePostal, ville } = codePostalEtVille(m)
     return [
       formaterDate(m.date), m.prenom, m.nom, m.email, m.telephone, m.adresse, codePostal, ville, m.allergies, m.message,
     ].map(v => String(v ?? ''))

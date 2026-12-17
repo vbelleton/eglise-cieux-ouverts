@@ -160,7 +160,7 @@ import {
 } from 'firebase/auth'
 import {
   COLONNES_INSCRITS, formaterDate, rechercherInscrits, trierParDateDecroissante,
-  trierParDateCroissante, lignesInscrits, construireCsv, nomFichier, decouperAdresse,
+  trierParDateCroissante, lignesInscrits, construireCsv, nomFichier, codePostalEtVille,
 } from '../utils/inscritsAlpha.js'
 import { telechargerFichier } from '../utils/telechargerFichier.js'
 
@@ -195,7 +195,7 @@ const retourErreur = ref(false)
 const visibles = computed(() => {
   const trouves = rechercherInscrits(inscrits.value, recherche.value)
   const tries = ordre.value === 'ancien' ? trierParDateCroissante(trouves) : trierParDateDecroissante(trouves)
-  return tries.map(m => ({ ...m, ...decouperAdresse(m.adresse) }))
+  return tries.map(m => ({ ...m, ...codePostalEtVille(m) }))
 })
 
 const heureActualisation = computed(() =>

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { crc32 } from 'node:zlib'
 import {
   COLONNES_INSCRITS, formaterDate, rechercherInscrits, trierParDateDecroissante, trierParDateCroissante,
-  lignesInscrits, construireCsv, celluleCsv, nomFichier, decouperAdresse,
+  lignesInscrits, construireCsv, celluleCsv, nomFichier, decouperAdresse, codePostalEtVille,
 } from '../../utils/inscritsAlpha.js'
 import { construireXlsx, nomColonne } from '../../utils/xlsxMinimal.js'
 
@@ -74,6 +74,13 @@ test.describe('utils/inscritsAlpha — code postal et ville', () => {
       expect(decouperAdresse(adresse), adresse).toEqual({ codePostal, ville })
     }
     expect(decouperAdresse(undefined as any)).toEqual({ codePostal: '', ville: '' })
+  })
+
+  test('code postal et ville saisis priment sur l\'adresse, sinon lus dans l\'adresse', () => {
+    expect(codePostalEtVille({ adresse: '5 rue Neuve', codePostal: '29200', ville: 'Brest' })).toEqual({ codePostal: '29200', ville: 'Brest' })
+    expect(codePostalEtVille({ adresse: '12 rue des Lilas, 29600 Morlaix', ville: 'Morlaix' })).toEqual({ codePostal: '29600', ville: 'Morlaix' })
+    expect(codePostalEtVille({ adresse: '12 rue des Lilas, 29600 Morlaix' })).toEqual({ codePostal: '29600', ville: 'Morlaix' })
+    expect(codePostalEtVille({})).toEqual({ codePostal: '', ville: '' })
   })
 })
 

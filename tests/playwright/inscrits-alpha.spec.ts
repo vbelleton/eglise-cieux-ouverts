@@ -42,7 +42,7 @@ async function preparer(request: APIRequestContext) {
   await ajouterCompte(request, PLANNING, 'planning')
   await inscrire(request, { prenom: 'Zoé', nom: 'Première', email: 'zoe@example.com', telephone: '0698765432', allergies: 'Arachides', adresse: '12 rue des Lilas, 29600 Morlaix' })
   await new Promise(r => setTimeout(r, 15)) // horodatages distincts
-  await inscrire(request, { prenom: 'Élodie', nom: 'Seconde', email: 'elodie@example.com', message: '=HYPERLINK("http://x","clic")' })
+  await inscrire(request, { prenom: 'Élodie', nom: 'Seconde', email: 'elodie@example.com', adresse: '5 rue Neuve', codePostal: '29200', ville: 'Brest', message: '=HYPERLINK("http://x","clic")' })
   // Un message de contact ordinaire : ne doit jamais sortir par l'endpoint Alpha.
   const res = await request.post('/api/contact', {
     data: { prenom: 'Paul', nom: 'Contact', email: 'paul@example.com', message: 'Une question sans rapport avec Alpha.' },
@@ -106,10 +106,10 @@ test.describe('API /api/alpha/inscrits — ce qui est renvoyé', () => {
     expect(JSON.stringify(corps)).not.toContain('paul@example.com')
 
     for (const m of corps.inscrits) {
-      expect(Object.keys(m).sort()).toEqual(['adresse', 'allergies', 'date', 'email', 'message', 'nom', 'parcours', 'prenom', 'telephone'])
+      expect(Object.keys(m).sort()).toEqual(['adresse', 'allergies', 'codePostal', 'date', 'email', 'message', 'nom', 'parcours', 'prenom', 'telephone', 'ville'])
       expect(Number.isNaN(Date.parse(m.date))).toBe(false)
     }
-    for (const interdit of ['ip', 'userAgent', 'language', 'newsletter', 'source', 'status', 'ville', 'id']) {
+    for (const interdit of ['ip', 'userAgent', 'language', 'newsletter', 'source', 'status', 'id']) {
       expect(JSON.stringify(corps), interdit).not.toContain(`"${interdit}"`)
     }
     // Le 0 initial du téléphone et les allergies sont conservés tels quels.
@@ -323,6 +323,10 @@ test.describe('Page /inscrits-alpha', () => {
     const ligneZoe = page.locator('.alpha-tableau tbody tr', { hasText: 'Zoé' })
     await expect(ligneZoe.locator('td[data-label="Code postal"]')).toHaveText('29600')
     await expect(ligneZoe.locator('td[data-label="Ville"]')).toHaveText('Morlaix')
+    // Valeurs saisies dans le formulaire : elles priment sur l'adresse.
+    const ligneElodie = page.locator('.alpha-tableau tbody tr', { hasText: 'Élodie' })
+    await expect(ligneElodie.locator('td[data-label="Code postal"]')).toHaveText('29200')
+    await expect(ligneElodie.locator('td[data-label="Ville"]')).toHaveText('Brest')
 
     await page.getByLabel('Trier').selectOption('ancien')
     await expect(noms.first()).toContainText('Zoé Première')

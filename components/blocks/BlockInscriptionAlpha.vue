@@ -43,6 +43,16 @@
           <span>{{ labelAdresse }}</span>
           <input v-model="form.adresse" name="adresse" type="text" autocomplete="street-address" maxlength="300" :disabled="sending" />
         </label>
+        <div v-if="showAddress" class="ia-row">
+          <label class="ia-field">
+            <span>{{ labelCodePostal }}</span>
+            <input v-model="form.codePostal" name="codePostal" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="10" :disabled="sending" />
+          </label>
+          <label class="ia-field">
+            <span>{{ labelVille }}</span>
+            <input v-model="form.ville" name="ville" type="text" autocomplete="address-level2" maxlength="120" :disabled="sending" />
+          </label>
+        </div>
         <label v-if="showAllergies" class="ia-field">
           <span>{{ labelAllergies }}</span>
           <input v-model="form.allergies" name="allergies" type="text" maxlength="300" placeholder="Ex. : sans gluten, allergie aux arachides, végétarien…" :disabled="sending" />
@@ -84,6 +94,8 @@ const props = defineProps({
   labelEmail: { type: String, default: 'E-mail' },
   labelTelephone: { type: String, default: 'Téléphone' },
   labelAdresse: { type: String, default: 'Adresse postale (facultatif)' },
+  labelCodePostal: { type: String, default: 'Code postal (facultatif)' },
+  labelVille: { type: String, default: 'Ville (facultatif)' },
   showAllergies: { type: Boolean, default: true },
   labelAllergies: { type: String, default: 'Allergies ou régime alimentaire (facultatif)' },
   showMessage: { type: Boolean, default: true },
@@ -125,7 +137,7 @@ const visibilityClasses = computed(() => ({
   'hide-desktop': props.visibility.desktop === false,
 }))
 
-const vide = () => ({ prenom: '', nom: '', email: '', telephone: '', adresse: '', allergies: '', message: '', consent: false, website: '' })
+const vide = () => ({ prenom: '', nom: '', email: '', telephone: '', adresse: '', codePostal: '', ville: '', allergies: '', message: '', consent: false, website: '' })
 const form = ref(vide())
 const sending = ref(false)
 // Retour d'un envoi fait SANS JavaScript (?envoi=…&formulaire=alpha) :
@@ -163,6 +175,8 @@ async function submitForm() {
     email: f.email.trim().toLowerCase(),
     telephone: f.telephone.trim(),
     adresse: f.adresse.trim(),
+    codePostal: f.codePostal.trim(),
+    ville: f.ville.trim(),
     allergies: f.allergies.trim(),
     message: f.message.trim(),
   }

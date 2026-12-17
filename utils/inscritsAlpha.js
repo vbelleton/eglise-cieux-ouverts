@@ -3,7 +3,7 @@
 // Pur JavaScript, sans accès au navigateur : testé en Node (tests/unit).
 
 /** En-têtes des exports (CSV et Excel), dans cet ordre. */
-export const COLONNES_INSCRITS = ['Date', 'Parcours', 'Prénom', 'Nom', 'E-mail', 'Téléphone', 'Adresse', 'Allergies', 'Message']
+export const COLONNES_INSCRITS = ['Date', 'Prénom', 'Nom', 'E-mail', 'Téléphone', 'Adresse', 'Code postal', 'Ville', 'Allergies', 'Message']
 
 const FUSEAU = 'Europe/Paris'
 
@@ -62,11 +62,37 @@ export function rechercherInscrits(inscrits, terme) {
   })
 }
 
+/**
+ * Code postal et ville lus dans l'adresse saisie (un seul champ libre dans le
+ * formulaire) : « 12 rue des Lilas, 29600 Morlaix » → 29600 / Morlaix ;
+ * « 3 quai de Léon, Morlaix 29600 » → 29600 / Morlaix. Ce que l'adresse ne
+ * contient pas reste vide : rien n'est deviné. L'adresse d'origine est toujours
+ * conservée telle quelle dans sa propre colonne.
+ */
+export function decouperAdresse(adresse) {
+  const texte = String(adresse ?? '').replace(/\s+/g, ' ').trim()
+  const codes = [...texte.matchAll(/(?<!\d)(\d{5})(?!\d)/g)]
+  if (!codes.length) return { codePostal: '', ville: '' }
+  const dernier = codes[codes.length - 1]
+  const nettoyer = t => t.replace(/^[\s,;:\-–—/]+|[\s,;:\-–—/]+$/g, '').replace(/\s*\bfrance\b\s*$/i, '').replace(/[\s,;\-–—]+$/g, '')
+  // Après le code postal (« 29600 Morlaix »), sinon avant (« Morlaix 29600 »).
+  let ville = nettoyer(texte.slice(dernier.index + 5)).split(/[,;]/)[0].trim()
+  if (!ville) {
+    const avant = nettoyer(texte.slice(0, dernier.index))
+    ville = avant.includes(',') ? avant.slice(avant.lastIndexOf(',') + 1).trim() : ''
+    if (!ville && /^[^\d]+$/.test(avant)) ville = avant
+  }
+  return { codePostal: dernier[1], ville }
+}
+
 /** Lignes de données (sans en-tête) dans l'ordre de COLONNES_INSCRITS. */
 export function lignesInscrits(inscrits) {
-  return trierParDateCroissante(inscrits).map(m => [
-    formaterDate(m.date), m.parcours, m.prenom, m.nom, m.email, m.telephone, m.adresse, m.allergies, m.message,
-  ].map(v => String(v ?? '')))
+  return trierParDateCroissante(inscrits).map((m) => {
+    const { codePostal, ville } = decouperAdresse(m.adresse)
+    return [
+      formaterDate(m.date), m.prenom, m.nom, m.email, m.telephone, m.adresse, codePostal, ville, m.allergies, m.message,
+    ].map(v => String(v ?? ''))
+  })
 }
 
 // Un tableur exécute comme une formule toute cellule qui commence par = + - @

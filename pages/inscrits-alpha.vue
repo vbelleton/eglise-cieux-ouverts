@@ -119,9 +119,10 @@
               <th scope="col">E-mail</th>
               <th scope="col">Téléphone</th>
               <th scope="col">Adresse</th>
+              <th scope="col">Code postal</th>
+              <th scope="col">Ville</th>
               <th scope="col">Allergies</th>
               <th scope="col">Message</th>
-              <th scope="col">Parcours</th>
             </tr>
           </thead>
           <tbody>
@@ -131,9 +132,10 @@
               <td data-label="E-mail"><a :href="`mailto:${m.email}`">{{ m.email }}</a></td>
               <td data-label="Téléphone"><a v-if="m.telephone" :href="`tel:${m.telephone.replace(/[^+\d]/g, '')}`">{{ m.telephone }}</a></td>
               <td data-label="Adresse">{{ m.adresse }}</td>
+              <td data-label="Code postal">{{ m.codePostal }}</td>
+              <td data-label="Ville">{{ m.ville }}</td>
               <td data-label="Allergies">{{ m.allergies }}</td>
               <td data-label="Message" class="alpha-message">{{ m.message }}</td>
-              <td data-label="Parcours">{{ m.parcours }}</td>
             </tr>
           </tbody>
         </table>
@@ -158,7 +160,7 @@ import {
 } from 'firebase/auth'
 import {
   COLONNES_INSCRITS, formaterDate, rechercherInscrits, trierParDateDecroissante,
-  trierParDateCroissante, lignesInscrits, construireCsv, nomFichier,
+  trierParDateCroissante, lignesInscrits, construireCsv, nomFichier, decouperAdresse,
 } from '../utils/inscritsAlpha.js'
 import { telechargerFichier } from '../utils/telechargerFichier.js'
 
@@ -192,7 +194,8 @@ const retourErreur = ref(false)
 
 const visibles = computed(() => {
   const trouves = rechercherInscrits(inscrits.value, recherche.value)
-  return ordre.value === 'ancien' ? trierParDateCroissante(trouves) : trierParDateDecroissante(trouves)
+  const tries = ordre.value === 'ancien' ? trierParDateCroissante(trouves) : trierParDateDecroissante(trouves)
+  return tries.map(m => ({ ...m, ...decouperAdresse(m.adresse) }))
 })
 
 const heureActualisation = computed(() =>
@@ -352,7 +355,7 @@ async function telechargerExcel() {
     const { construireXlsx, TYPE_MIME_XLSX } = await import('../utils/xlsxMinimal.js')
     const octets = construireXlsx(COLONNES_INSCRITS, lignesInscrits(inscrits.value), {
       nomFeuille: 'Inscrits Alpha',
-      largeurs: [20, 16, 16, 16, 30, 16, 30, 28, 50],
+      largeurs: [20, 16, 16, 30, 16, 30, 12, 18, 28, 50],
     })
     telechargerFichier(octets, nomFichier('xlsx'), TYPE_MIME_XLSX)
   } catch (e) {

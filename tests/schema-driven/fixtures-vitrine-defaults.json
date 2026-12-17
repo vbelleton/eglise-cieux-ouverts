@@ -355,6 +355,8 @@
     "labelEmail": "E-mail",
     "labelTelephone": "Téléphone",
     "labelAdresse": "Adresse postale (facultatif)",
+    "labelCodePostal": "Code postal (facultatif)",
+    "labelVille": "Ville (facultatif)",
     "showAllergies": true,
     "labelAllergies": "Allergies ou régime alimentaire (facultatif)",
     "showMessage": true,

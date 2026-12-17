@@ -8,6 +8,10 @@ import { requireAdmin } from '../../utils/firebase-admin'
 // indéfiniment des données personnelles (nom, email, message) simplement
 // masquées de la liste — l'inverse de ce qu'on veut côté RGPD.
 export default defineEventHandler(async (event) => {
+  // Contrôle d'accès avant tout, y compris en test (il était sauté en PW_TEST=1,
+  // donc jamais vérifié par les tests de permissions).
+  await requireAdmin(event)
+
   const id = getRouterParam(event, 'id')
   if (!id) {
     throw createError({ statusCode: 400, message: 'Id manquant' })
@@ -27,8 +31,6 @@ export default defineEventHandler(async (event) => {
   if (!config) {
     throw createError({ statusCode: 500, message: 'Firestore non configuré' })
   }
-
-  await requireAdmin(event)
 
   try {
     const accessToken = await getAccessToken(config.clientEmail, config.privateKey)

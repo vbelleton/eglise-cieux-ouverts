@@ -24,7 +24,7 @@
 // Changer VERSION à chaque modification de ce fichier qui touche aux caches :
 // l'activation supprime les caches d'une autre version.
 
-const VERSION = 'v5'
+const VERSION = 'v6'
 const CACHE_PAGES = `pages-${VERSION}`
 const CACHE_ASSETS = `assets-${VERSION}`
 const CACHE_DATA = `data-${VERSION}`
@@ -82,6 +82,8 @@ self.addEventListener('message', (event) => {
 
 function urlAdmin(url) {
   return url.pathname === '/admin' || url.pathname.startsWith('/admin/')
+    // Liste des inscrits Alpha (données personnelles) : jamais servie depuis le cache.
+    || url.pathname === '/inscrits-alpha' || url.pathname.startsWith('/api/alpha/')
     // Retour de Google après « Connecter la chaîne YouTube » (⚙ Config) :
     // jamais une copie en cache à la place de l'échange du code.
     || url.pathname.startsWith('/api/youtube/')

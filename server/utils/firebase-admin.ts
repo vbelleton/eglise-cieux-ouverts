@@ -10,11 +10,38 @@ export interface FirebaseUserInfo {
 // 'planning' n'est PAS un rôle d'édition du site : il ne donne accès qu'au
 // tableau des tâches. Il ne doit donc jamais passer requireAdmin, qui garde
 // les 19 endpoints d'édition (pages, menu, footer, réglages...).
-export type AdminRole = 'admin' | 'editor' | 'planning'
-export const ADMIN_ROLES: AdminRole[] = ['admin', 'editor', 'planning']
+// 'alpha' est encore plus étroit : lecture seule de la liste des inscrits au
+// Parcours Alpha (page /inscrits-alpha), rien d'autre. Ce n'est PAS un accès à
+// l'espace d'administration : il ne passe ni requireAdmin, ni requireTaskAccess,
+// ni callerIsAdmin / isUserAdmin (voir ROLES_ESPACE_ADMIN).
+export type AdminRole = 'admin' | 'editor' | 'planning' | 'alpha'
+export const ADMIN_ROLES: AdminRole[] = ['admin', 'editor', 'planning', 'alpha']
 
 /** Rôles autorisés à modifier le contenu du site. */
 export const SITE_EDITOR_ROLES: AdminRole[] = ['admin', 'editor']
+
+/**
+ * Rôles qui ouvrent l'espace d'administration (connexion à /admin, tableau des
+ * tâches, champs réservés des réglages, liste des comptes). Tout rôle connu SAUF
+ * 'alpha' : un nouveau rôle d'accès restreint ne doit jamais entrer ici par
+ * défaut, c'est pourquoi la liste est explicite plutôt que « tout sauf alpha ».
+ */
+export const ROLES_ESPACE_ADMIN: AdminRole[] = ['admin', 'editor', 'planning']
+
+/** Rôles autorisés à consulter les inscrits au Parcours Alpha. */
+export const ALPHA_ACCESS_ROLES: AdminRole[] = ['admin', 'editor', 'alpha']
+
+/** Libellés affichés dans la gestion des comptes (👥 Admins). */
+export const LIBELLES_ROLES: Record<AdminRole, string> = {
+  admin: 'Admin',
+  editor: 'Éditeur',
+  planning: 'Planning (tâches seulement)',
+  alpha: 'Alpha (lecture seule)',
+}
+
+export function ouvreEspaceAdmin(role: AdminRole | null): boolean {
+  return !!role && ROLES_ESPACE_ADMIN.includes(role)
+}
 
 export interface AdminUserEntry {
   email: string
@@ -59,8 +86,10 @@ export async function verifyFirebaseToken(idToken: string, event?: any): Promise
   // simulant un utilisateur précis (utile pour tester les permissions
   // par rôle sans dépendre du seul utilisateur mock côté client).
   if (isTestEnv() && idToken.startsWith('mock-test-token')) {
-    const [, overrideEmail] = idToken.split(':')
-    return { uid: 'cli-test', email: overrideEmail || 'ci-admin@tests.fr', email_verified: true }
+    // Troisième segment 'non-verifie' : simule une adresse e-mail non vérifiée
+    // (compte e-mail/mot de passe jamais confirmé).
+    const [, overrideEmail, drapeau] = idToken.split(':')
+    return { uid: 'cli-test', email: overrideEmail || 'ci-admin@tests.fr', email_verified: drapeau !== 'non-verifie' }
   }
 
   // Validation côté serveur via l'API Identity Toolkit : c'est Google qui
@@ -164,9 +193,9 @@ export async function getUserRole(event: any, email: string | null): Promise<Adm
   return match?.role || null
 }
 
-/** A un rôle quelconque : peut se connecter à l'espace d'administration. */
+/** A un rôle qui ouvre l'espace d'administration (jamais 'alpha'). */
 export async function isUserAdmin(event: any, email: string | null): Promise<boolean> {
-  return (await getUserRole(event, email)) !== null
+  return ouvreEspaceAdmin(await getUserRole(event, email))
 }
 
 /**
@@ -216,12 +245,12 @@ export async function requireAdmin(event: any): Promise<FirebaseUserInfo> {
 }
 
 /**
- * Exige un accès au tableau des tâches : tout rôle connu convient, y compris
- * 'planning', qui existe précisément pour ça.
+ * Exige un accès au tableau des tâches : admin, editor et 'planning' (qui existe
+ * précisément pour ça). Le rôle 'alpha' est refusé : lecture seule des inscrits.
  */
 export async function requireTaskAccess(event: any): Promise<FirebaseUserInfo> {
   const { user, role } = await authenticate(event)
-  if (!role) {
+  if (!ouvreEspaceAdmin(role)) {
     throw createError({ statusCode: 403, message: 'Accès refusé' })
   }
   return user
@@ -235,6 +264,27 @@ export async function requireSuperAdmin(event: any): Promise<FirebaseUserInfo> {
   const { user, role } = await authenticate(event)
   if (role !== 'admin') {
     throw createError({ statusCode: 403, message: 'Seuls les administrateurs (rôle admin) peuvent gérer les comptes' })
+  }
+  return user
+}
+
+/**
+ * Exige de pouvoir consulter les inscrits au Parcours Alpha : rôle alpha,
+ * editor ou admin ET adresse e-mail vérifiée (un compte e-mail/mot de passe
+ * jamais confirmé ne prouve pas que son titulaire possède l'adresse listée).
+ * Un compte Google a toujours une adresse vérifiée.
+ */
+export async function requireAlphaAccess(event: any): Promise<FirebaseUserInfo> {
+  const { user, role } = await authenticate(event)
+  if (!role || !ALPHA_ACCESS_ROLES.includes(role)) {
+    throw createError({ statusCode: 403, message: 'Accès refusé', data: { code: 'non-autorise' } })
+  }
+  if (!user.email_verified) {
+    throw createError({
+      statusCode: 403,
+      message: "Adresse e-mail non vérifiée : connectez-vous avec Google, ou confirmez votre adresse.",
+      data: { code: 'email-non-verifie' },
+    })
   }
   return user
 }

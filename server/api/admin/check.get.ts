@@ -1,4 +1,4 @@
-import { verifyFirebaseToken, getAdminUsers, getUserRole } from '../../utils/firebase-admin'
+import { verifyFirebaseToken, getAdminUsers, getUserRole, ouvreEspaceAdmin } from '../../utils/firebase-admin'
 
 export default defineEventHandler(async (event) => {
   const authHeader = getHeader(event, 'authorization')
@@ -15,7 +15,8 @@ export default defineEventHandler(async (event) => {
   const users = await getAdminUsers(event)
   const role = await getUserRole(event, userInfo.email)
   return {
-    isAdmin: role !== null,
+    // 'alpha' (lecture seule des inscrits) n'ouvre PAS l'espace d'administration.
+    isAdmin: ouvreEspaceAdmin(role),
     role,
     setupMode: users.length === 0,
     uid: userInfo.uid,

@@ -4,6 +4,11 @@ import { requireAdmin } from '../../utils/firebase-admin'
 // Les messages du formulaire de contact ne sont jamais affichés côté
 // visiteur — GET est donc admin-only ici, comme /api/comments.
 export default defineEventHandler(async (event) => {
+  // Avant toute lecture, y compris en test : le contrôle d'accès était sauté en
+  // PW_TEST=1 (et sans configuration Firestore), ce qui le rendait impossible à
+  // vérifier — un rôle restreint (alpha, planning) y aurait lu tous les messages.
+  await requireAdmin(event)
+
   const isTest = process.env.NODE_ENV === 'test' || process.env.PW_TEST === '1' || process.env.TEST_ENV === '1'
   if (isTest) {
     const { getContacts } = await import('../../utils/firestore-mock.js')
@@ -14,8 +19,6 @@ export default defineEventHandler(async (event) => {
   if (!config) {
     return { contacts: [] }
   }
-
-  await requireAdmin(event)
 
   try {
     const accessToken = await getAccessToken(config.clientEmail, config.privateKey)

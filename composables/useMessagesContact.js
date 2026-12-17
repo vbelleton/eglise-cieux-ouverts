@@ -3,6 +3,8 @@
 // Extrait de components/AdminToolbar.vue (même comportement) ; la modale reste
 // dans la barre d'outils, qui lui passe ses outils (jeton, toast, confirmation).
 import { ref, computed, watch } from "vue";
+import { construireCsv, nomFichier } from "../utils/inscritsAlpha.js";
+import { telechargerFichier } from "../utils/telechargerFichier.js";
 
 export function useMessagesContact({ isAdminUser, getFirebaseToken, showToast, confirmer }) {
   const showContactMessages = ref(false)
@@ -23,26 +25,11 @@ export function useMessagesContact({ isAdminUser, getFirebaseToken, showToast, c
   )
   const alphaInscrits = computed(() => contactMessages.value.filter(m => m.parcours))
 
-  // Export CSV des inscrits Alpha (séparateur « ; » et BOM : s'ouvre
-  // correctement dans Excel en français). Les cellules commençant par = + - @
-  // sont préfixées d'une apostrophe, sinon Excel les exécute comme formule.
+  // Export CSV des inscrits Alpha (même fabrique que la page /inscrits-alpha :
+  // utils/inscritsAlpha.js — séparateur « ; », BOM, protection contre les formules).
   function exporterInscritsAlpha() {
-    const cellule = (v) => {
-      let t = String(v ?? '').replace(/\r?\n/g, ' ')
-      if (/^[=+\-@]/.test(t)) t = "'" + t
-      return `"${t.replace(/"/g, '""')}"`
-    }
-    const lignes = [['Date', 'Parcours', 'Prénom', 'Nom', 'E-mail', 'Téléphone', 'Adresse', 'Allergies', 'Message']]
-    for (const m of [...alphaInscrits.value].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))) {
-      lignes.push([new Date(m.createdAt).toLocaleString('fr-FR'), m.parcours, m.prenom, m.nom, m.email, m.telephone, m.adresse, m.allergies, m.message])
-    }
-    const csv = '\ufeff' + lignes.map(l => l.map(cellule).join(';')).join('\r\n')
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `inscrits-alpha-${new Date().toISOString().slice(0, 10)}.csv`
-    a.click()
-    URL.revokeObjectURL(url)
+    const inscrits = alphaInscrits.value.map(m => ({ ...m, date: m.createdAt }))
+    telechargerFichier(construireCsv(inscrits), nomFichier('csv'), 'text/csv;charset=utf-8')
   }
 
   const newsletterSubscriberCount = computed(() => contactMessages.value.filter(m => m.newsletter === true).length)

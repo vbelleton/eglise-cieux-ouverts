@@ -1,6 +1,9 @@
 import { test, expect } from '@playwright/test'
 import { resetMock } from './helpers/reset'
 
+// Les routes /api/contacts exigent un rôle d'édition, même en test (jeton mock = admin CI).
+const AUTH_ADMIN = { Authorization: 'Bearer mock-test-token' }
+
 /**
  * Site utilisable avec JavaScript désactivé (assets/css/no-js.css, classe
  * `no-js` retirée par le script de tête dès que JS s'exécute) : menu, envoi
@@ -49,7 +52,7 @@ test.describe('Sans JavaScript', () => {
 
     await expect(page).toHaveURL(/\/contact\?envoi=ok&formulaire=contact#formulaire-contact$/)
     await expect(page.locator('.success-msg')).toBeVisible()
-    const { contacts } = await (await request.get('/api/contacts')).json()
+    const { contacts } = await (await request.get('/api/contacts', { headers: AUTH_ADMIN })).json()
     expect(contacts.map((c: any) => `${c.prenom} ${c.nom}`)).toContain('Jeanne SansJs')
     expect(contacts.find((c: any) => c.nom === 'SansJs').source).toBe('/contact')
   })
@@ -76,7 +79,7 @@ test.describe('Sans JavaScript', () => {
     await page.getByRole('button', { name: "C'est parti !" }).click()
 
     await expect(page).toHaveURL(/envoi=ok/)
-    const { contacts } = await (await request.get('/api/contacts')).json()
+    const { contacts } = await (await request.get('/api/contacts', { headers: AUTH_ADMIN })).json()
     expect(contacts).toHaveLength(0)
   })
 

@@ -22,6 +22,10 @@ export default defineNuxtConfig({
     // sur /messages?recherche (voir pages/messages.vue). 302 : rien à figer
     // dans les caches ni chez les moteurs pour une page non publique.
     '/predications': { redirect: { to: '/messages?recherche', statusCode: 302 } },
+    // Liste des inscrits Alpha (pages/inscrits-alpha.vue) : page non listée,
+    // jamais indexée. En-tête en plus du meta robots de la page, pour les
+    // robots qui ne lisent pas le HTML ; fusionné avec les en-têtes de '/**'.
+    '/inscrits-alpha': { headers: { 'x-robots-tag': 'noindex, nofollow' } },
     // Source UNIQUE des en-têtes de sécurité : ces règles s'appliquent aux
     // réponses SSR et sont en plus recopiées par Nitro dans le `_headers`
     // final pour les fichiers statiques. Les redéclarer dans `public/_headers`

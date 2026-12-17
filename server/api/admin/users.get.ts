@@ -1,4 +1,4 @@
-import { verifyFirebaseToken, getAdminUsers } from '../../utils/firebase-admin'
+import { verifyFirebaseToken, getAdminUsers, ouvreEspaceAdmin } from '../../utils/firebase-admin'
 
 export default defineEventHandler(async (event) => {
   const authHeader = getHeader(event, 'authorization')
@@ -17,8 +17,9 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, message: 'Aucun administrateur configuré' })
   }
 
-  const isAdmin = !!(userInfo.email && users.some(u => u.email === userInfo.email!.toLowerCase()))
-  if (!isAdmin) {
+  // Pas pour 'alpha' : il ne doit pas pouvoir lister les autres comptes.
+  const mine = userInfo.email ? users.find(u => u.email === userInfo.email!.toLowerCase()) : undefined
+  if (!ouvreEspaceAdmin(mine?.role ?? null)) {
     throw createError({ statusCode: 403, message: 'Accès refusé' })
   }
 

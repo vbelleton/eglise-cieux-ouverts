@@ -2,6 +2,9 @@ import { test, expect } from '@playwright/test'
 import { loginAsAdmin, cliquerOutil } from './helpers/admin'
 import { resetMock } from './helpers/reset'
 
+// Les routes /api/contacts exigent un rôle d'édition, même en test (jeton mock = admin CI).
+const AUTH_ADMIN = { Authorization: 'Bearer mock-test-token' }
+
 /**
  * Formulaire de contact public → visible dans l'admin (lecture seule,
  * pas de réponse gérée depuis l'admin).
@@ -74,7 +77,7 @@ test.describe('Messages de contact', () => {
     await expect(page.locator('.version-item', { hasText: 'Lucie Bernard' })).toHaveCount(0, { timeout: 3000 })
 
     // Et il ne revient pas après rechargement (suppression persistée)
-    const list = await request.get('/api/contacts')
+    const list = await request.get('/api/contacts', { headers: AUTH_ADMIN })
     const { contacts } = await list.json()
     expect(contacts.some((c: any) => c.email === 'lucie@example.com')).toBe(false)
   })
@@ -88,10 +91,10 @@ test.describe('Messages de contact', () => {
         message: 'Message archivé avant le retrait de la fonctionnalité.',
       },
     })
-    const list = await request.get('/api/contacts')
+    const list = await request.get('/api/contacts', { headers: AUTH_ADMIN })
     const { contacts } = await list.json()
     const cible = contacts.find((c: any) => c.email === 'ancien@example.com')
-    await request.put(`/api/contacts/${cible.id}`, { data: { status: 'archived' } })
+    await request.put(`/api/contacts/${cible.id}`, { headers: AUTH_ADMIN, data: { status: 'archived' } })
 
     await loginAsAdmin(page)
     await cliquerOutil(page, 'Messages')
@@ -113,7 +116,7 @@ test.describe('API /api/contacts', () => {
     })
     expect(created.ok()).toBe(true)
 
-    const list = await request.get('/api/contacts')
+    const list = await request.get('/api/contacts', { headers: AUTH_ADMIN })
     const { contacts } = await list.json()
     expect(contacts.some((c: any) => c.email === 'paul@example.com')).toBe(true)
   })
@@ -125,15 +128,15 @@ test.describe('API /api/contacts', () => {
         message: 'Un autre message suffisamment long pour la validation.',
       },
     })
-    const list = await request.get('/api/contacts')
+    const list = await request.get('/api/contacts', { headers: AUTH_ADMIN })
     const { contacts } = await list.json()
     const target = contacts.find((c: any) => c.email === 'alice@example.com')
     expect(target.status).toBe('new')
 
-    const updated = await request.put(`/api/contacts/${target.id}`, { data: { status: 'read' } })
+    const updated = await request.put(`/api/contacts/${target.id}`, { headers: AUTH_ADMIN, data: { status: 'read' } })
     expect(updated.ok()).toBe(true)
 
-    const listAfter = await request.get('/api/contacts')
+    const listAfter = await request.get('/api/contacts', { headers: AUTH_ADMIN })
     const { contacts: after } = await listAfter.json()
     expect(after.find((c: any) => c.id === target.id).status).toBe('read')
   })

@@ -1,6 +1,9 @@
 import { test, expect } from '@playwright/test'
 import { resetMock } from './helpers/reset'
 
+// Les routes /api/contacts exigent un rôle d'édition, même en test (jeton mock = admin CI).
+const AUTH_ADMIN = { Authorization: 'Bearer mock-test-token' }
+
 // Le Worker événements (eglise-app) est simulé : contenu maîtrisé et aucune
 // dépendance réseau.
 function iso(d: Date) {
@@ -144,7 +147,7 @@ test.describe('Inscription au Parcours Alpha', () => {
     await bloc.getByRole('button', { name: "Je m'inscris" }).click()
     await expect(bloc.getByRole('status')).toContainText('inscription est bien enregistrée')
 
-    const res = await request.get('/api/contacts')
+    const res = await request.get('/api/contacts', { headers: AUTH_ADMIN })
     const { contacts } = await res.json()
     const c = contacts.find((x: any) => x.email === 'marie@example.com')
     expect(c.telephone).toBe('06 12 34 56 78')
@@ -164,7 +167,7 @@ test.describe('Inscription au Parcours Alpha', () => {
     await bloc.getByLabel('Téléphone *').fill('0612345678')
     await page.waitForTimeout(2600)
     await bloc.getByRole('button', { name: "Je m'inscris" }).click()
-    const { contacts } = await (await request.get('/api/contacts')).json()
+    const { contacts } = await (await request.get('/api/contacts', { headers: AUTH_ADMIN })).json()
     expect(contacts.length).toBe(0)
   })
 })

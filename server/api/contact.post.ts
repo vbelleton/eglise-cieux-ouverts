@@ -138,6 +138,7 @@ async function enregistrer(event, body) {
   const parcours = assertString(body?.parcours, 120)
   const telephone = assertString(body?.telephone, 40)
   const adresse = assertString(body?.adresse, 300)
+  const codePostal = assertString(body?.codePostal, 10)
   // Le dîner du parcours est offert : les allergies servent à préparer le repas.
   const allergies = assertString(body?.allergies, 300)
   const estInscription = Boolean(parcours)
@@ -171,7 +172,7 @@ async function enregistrer(event, body) {
     const id = crypto.randomUUID()
     setContact(id, {
       id, prenom, nom, ville, email, message, newsletter, source,
-      ...(estInscription ? { parcours, telephone, adresse, allergies } : {}),
+      ...(estInscription ? { parcours, telephone, adresse, codePostal, allergies } : {}),
       status: 'new',
       createdAt: new Date().toISOString(),
     })
@@ -207,6 +208,7 @@ async function enregistrer(event, body) {
             parcours: { stringValue: parcours },
             telephone: { stringValue: telephone },
             adresse: { stringValue: adresse },
+            codePostal: { stringValue: codePostal },
             allergies: { stringValue: allergies },
           } : {}),
           status: { stringValue: 'new' },
@@ -254,7 +256,7 @@ async function enregistrer(event, body) {
         <h2>${estInscription ? 'Nouvelle inscription au Parcours Alpha' : 'Nouveau contact reçu'}</h2>
         <p><strong>Nom :</strong> ${escapeHtml(`${prenom} ${nom}`)}</p>
         <p><strong>Email :</strong> <a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a></p>
-        ${estInscription ? `<p><strong>Parcours :</strong> ${escapeHtml(parcours)}</p><p><strong>Téléphone :</strong> ${escapeHtml(telephone)}</p>${adresse ? `<p><strong>Adresse :</strong> ${escapeHtml(adresse)}</p>` : ''}<p><strong>Allergies / régime alimentaire :</strong> ${allergies ? escapeHtml(allergies) : 'aucun indiqué'}</p>` : ''}
+        ${estInscription ? `<p><strong>Parcours :</strong> ${escapeHtml(parcours)}</p><p><strong>Téléphone :</strong> ${escapeHtml(telephone)}</p>${adresse ? `<p><strong>Adresse :</strong> ${escapeHtml(adresse)}</p>` : ''}${codePostal ? `<p><strong>Code postal :</strong> ${escapeHtml(codePostal)}</p>` : ''}<p><strong>Allergies / régime alimentaire :</strong> ${allergies ? escapeHtml(allergies) : 'aucun indiqué'}</p>` : ''}
         ${ville ? `<p><strong>Ville :</strong> ${escapeHtml(ville)}</p>` : ''}
         ${message ? `<p><strong>Message :</strong></p>
         <div style="background:#f5f5f5;padding:15px;border-radius:8px;margin:10px 0">

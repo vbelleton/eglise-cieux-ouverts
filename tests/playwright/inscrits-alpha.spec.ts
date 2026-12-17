@@ -40,9 +40,9 @@ async function preparer(request: APIRequestContext) {
   await ajouterCompte(request, SYLVIE, 'alpha')
   await ajouterCompte(request, EDITEUR, 'editor')
   await ajouterCompte(request, PLANNING, 'planning')
-  await inscrire(request, { prenom: 'Zoé', nom: 'Première', email: 'zoe@example.com', telephone: '0698765432', allergies: 'Arachides' })
+  await inscrire(request, { prenom: 'Zoé', nom: 'Première', email: 'zoe@example.com', telephone: '0698765432', allergies: 'Arachides', adresse: '12 rue des Lilas, 29600 Morlaix' })
   await new Promise(r => setTimeout(r, 15)) // horodatages distincts
-  await inscrire(request, { prenom: 'Élodie', nom: 'Seconde', email: 'elodie@example.com', message: '=HYPERLINK("http://x","clic")' })
+  await inscrire(request, { prenom: 'Élodie', nom: 'Seconde', email: 'elodie@example.com', adresse: '5 rue Neuve', codePostal: '29200', ville: 'Brest', message: '=HYPERLINK("http://x","clic")' })
   // Un message de contact ordinaire : ne doit jamais sortir par l'endpoint Alpha.
   const res = await request.post('/api/contact', {
     data: { prenom: 'Paul', nom: 'Contact', email: 'paul@example.com', message: 'Une question sans rapport avec Alpha.' },
@@ -106,10 +106,10 @@ test.describe('API /api/alpha/inscrits — ce qui est renvoyé', () => {
     expect(JSON.stringify(corps)).not.toContain('paul@example.com')
 
     for (const m of corps.inscrits) {
-      expect(Object.keys(m).sort()).toEqual(['adresse', 'allergies', 'date', 'email', 'message', 'nom', 'parcours', 'prenom', 'telephone'])
+      expect(Object.keys(m).sort()).toEqual(['adresse', 'allergies', 'codePostal', 'date', 'email', 'message', 'nom', 'parcours', 'prenom', 'telephone', 'ville'])
       expect(Number.isNaN(Date.parse(m.date))).toBe(false)
     }
-    for (const interdit of ['ip', 'userAgent', 'language', 'newsletter', 'source', 'status', 'ville', 'id']) {
+    for (const interdit of ['ip', 'userAgent', 'language', 'newsletter', 'source', 'status', 'id']) {
       expect(JSON.stringify(corps), interdit).not.toContain(`"${interdit}"`)
     }
     // Le 0 initial du téléphone et les allergies sont conservés tels quels.
@@ -317,6 +317,17 @@ test.describe('Page /inscrits-alpha', () => {
     await expect(noms.nth(1)).toContainText('Zoé Première')
     await expect(page.locator('.alpha-note')).toContainText('Dernière actualisation')
 
+    // Colonnes : pas de Parcours ; Code postal et Ville lus dans l'adresse.
+    const entetes = await page.locator('.alpha-tableau thead th').allTextContents()
+    expect(entetes).toEqual(['Inscrit le', 'Nom', 'E-mail', 'Téléphone', 'Adresse', 'Code postal', 'Ville', 'Allergies', 'Message'])
+    const ligneZoe = page.locator('.alpha-tableau tbody tr', { hasText: 'Zoé' })
+    await expect(ligneZoe.locator('td[data-label="Code postal"]')).toHaveText('29600')
+    await expect(ligneZoe.locator('td[data-label="Ville"]')).toHaveText('Morlaix')
+    // Valeurs saisies dans le formulaire : elles priment sur l'adresse.
+    const ligneElodie = page.locator('.alpha-tableau tbody tr', { hasText: 'Élodie' })
+    await expect(ligneElodie.locator('td[data-label="Code postal"]')).toHaveText('29200')
+    await expect(ligneElodie.locator('td[data-label="Ville"]')).toHaveText('Brest')
+
     await page.getByLabel('Trier').selectOption('ancien')
     await expect(noms.first()).toContainText('Zoé Première')
 
@@ -365,9 +376,9 @@ test.describe('Page /inscrits-alpha', () => {
     const chemin = await telechargement.path()
     const csv = (await import('node:fs')).readFileSync(chemin, 'utf8')
     const lignes = csv.replace(/^\ufeff/, '').split('\r\n')
-    expect(lignes[0]).toBe('"Date";"Parcours";"Prénom";"Nom";"E-mail";"Téléphone";"Adresse";"Allergies";"Message"')
+    expect(lignes[0]).toBe('"Date";"Prénom";"Nom";"E-mail";"Téléphone";"Adresse";"Code postal";"Ville";"Allergies";"Message"')
     expect(lignes).toHaveLength(3)
-    expect(lignes[1]).toContain('"Zoé";"Première";"zoe@example.com";"0698765432"')
+    expect(lignes[1]).toContain('"Zoé";"Première";"zoe@example.com";"0698765432";"12 rue des Lilas, 29600 Morlaix";"29600";"Morlaix"')
     expect(lignes[2]).toContain('"Élodie";"Seconde"')
     expect(lignes[2]).toContain(`"'=HYPERLINK(""http://x"",""clic"")"`)
     expect(csv).not.toContain('paul@example.com')
@@ -388,9 +399,10 @@ test.describe('Page /inscrits-alpha', () => {
     expect(octets.subarray(0, 4).toString('latin1')).toBe('PK\u0003\u0004')
     // Contenu « stocké » (non compressé) : on peut lire les cellules directement.
     const texte = octets.toString('utf8')
-    expect(texte).toContain('<c r="F2" t="inlineStr" s="1"><is><t xml:space="preserve">0698765432</t></is></c>')
+    expect(texte).toContain('<c r="E2" t="inlineStr" s="1"><is><t xml:space="preserve">0698765432</t></is></c>')
     expect(texte).toContain('Première')
-    expect(texte).toMatch(/<c r="I3" t="inlineStr" s="3"><is><t xml:space="preserve">=HYPERLINK/)
+    expect(texte).toContain('<c r="G2" t="inlineStr" s="1"><is><t xml:space="preserve">29600</t></is></c>')
+    expect(texte).toMatch(/<c r="J3" t="inlineStr" s="3"><is><t xml:space="preserve">=HYPERLINK/)
     expect(texte).not.toContain('paul@example.com')
   })
 })

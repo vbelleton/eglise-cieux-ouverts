@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { crc32 } from 'node:zlib'
 import {
   COLONNES_INSCRITS, formaterDate, rechercherInscrits, trierParDateDecroissante, trierParDateCroissante,
-  lignesInscrits, construireCsv, celluleCsv, nomFichier,
+  lignesInscrits, construireCsv, celluleCsv, nomFichier, decouperAdresse, codePostalEtVille,
 } from '../../utils/inscritsAlpha.js'
 import { construireXlsx, nomColonne } from '../../utils/xlsxMinimal.js'
 
@@ -54,15 +54,47 @@ test.describe('utils/inscritsAlpha — tri, recherche, dates', () => {
   })
 })
 
+test.describe('utils/inscritsAlpha — code postal et ville', () => {
+  test('lus dans l\'adresse libre, rien n\'est deviné', () => {
+    const cas: [string, string, string][] = [
+      ['12 rue des Lilas, 29600 Morlaix', '29600', 'Morlaix'],
+      ['12 rue des Lilas 29600 Morlaix', '29600', 'Morlaix'],
+      ['3 quai de Léon, Morlaix 29600', '29600', 'Morlaix'],
+      ['3 quai de Léon\n29600 Plourin-lès-Morlaix, France', '29600', 'Plourin-lès-Morlaix'],
+      ['27 route de Plourin - 29600 SAINT-MARTIN-DES-CHAMPS', '29600', 'SAINT-MARTIN-DES-CHAMPS'],
+      ['1 rue X, 01000 Bourg-en-Bresse', '01000', 'Bourg-en-Bresse'],
+      ['29600', '29600', ''],
+      ['29600 Morlaix (Finistère)', '29600', 'Morlaix (Finistère)'],
+      ['12345 rue du Test, 29600 Morlaix', '29600', 'Morlaix'],
+      ['1 rue de Test, Morlaix', '', ''],
+      ['Morlaix', '', ''],
+      ['', '', ''],
+    ]
+    for (const [adresse, codePostal, ville] of cas) {
+      expect(decouperAdresse(adresse), adresse).toEqual({ codePostal, ville })
+    }
+    expect(decouperAdresse(undefined as any)).toEqual({ codePostal: '', ville: '' })
+  })
+
+  test('code postal et ville saisis priment sur l\'adresse, sinon lus dans l\'adresse', () => {
+    expect(codePostalEtVille({ adresse: '5 rue Neuve', codePostal: '29200', ville: 'Brest' })).toEqual({ codePostal: '29200', ville: 'Brest' })
+    expect(codePostalEtVille({ adresse: '12 rue des Lilas, 29600 Morlaix', ville: 'Morlaix' })).toEqual({ codePostal: '29600', ville: 'Morlaix' })
+    expect(codePostalEtVille({ adresse: '12 rue des Lilas, 29600 Morlaix' })).toEqual({ codePostal: '29600', ville: 'Morlaix' })
+    expect(codePostalEtVille({})).toEqual({ codePostal: '', ville: '' })
+  })
+})
+
 test.describe('utils/inscritsAlpha — export CSV', () => {
   test('mêmes colonnes que l\'export historique, BOM, séparateur « ; », ordre chronologique', () => {
     const csv = construireCsv(LISTE)
     expect(csv.startsWith('\ufeff')).toBe(true)
     const lignes = csv.slice(1).split('\r\n')
     expect(lignes[0]).toBe(COLONNES_INSCRITS.map(c => `"${c}"`).join(';'))
-    expect(COLONNES_INSCRITS).toEqual(['Date', 'Parcours', 'Prénom', 'Nom', 'E-mail', 'Téléphone', 'Adresse', 'Allergies', 'Message'])
+    // Pas de colonne Parcours ; Code postal et Ville après l'adresse.
+    expect(COLONNES_INSCRITS).toEqual(['Date', 'Prénom', 'Nom', 'E-mail', 'Téléphone', 'Adresse', 'Code postal', 'Ville', 'Allergies', 'Message'])
     expect(lignes).toHaveLength(4)
     expect(lignes[1]).toContain('"Zoé";"Ancienne"')
+    expect(lignes[1]).toContain('"1 rue de Test, 29600 Morlaix";"29600";"Morlaix"')
     expect(lignes[3]).toContain('"Élodie";"Récente"')
   })
 
@@ -126,11 +158,14 @@ test.describe('utils/xlsxMinimal — classeur Excel', () => {
 
   test('téléphone en texte (0 initial conservé), colonnes et lignes complètes', () => {
     const feuille = lireZip(construireXlsx(COLONNES_INSCRITS, lignesInscrits(LISTE)))['xl/worksheets/sheet1.xml']
-    expect(feuille).toContain('<c r="F1" t="inlineStr" s="2"><is><t xml:space="preserve">Téléphone</t></is></c>')
+    expect(feuille).toContain('<c r="E1" t="inlineStr" s="2"><is><t xml:space="preserve">Téléphone</t></is></c>')
     // Ordre chronologique : la 1re ligne est l'inscrite la plus ancienne (Zoé).
-    expect(feuille).toContain('<c r="F2" t="inlineStr" s="1"><is><t xml:space="preserve">06 98 76 54 32</t></is></c>')
-    expect(feuille).toContain('<c r="F4" t="inlineStr" s="1"><is><t xml:space="preserve">0612345678</t></is></c>')
-    expect(feuille).toContain('<autoFilter ref="A1:I4"/>')
+    expect(feuille).toContain('<c r="E2" t="inlineStr" s="1"><is><t xml:space="preserve">06 98 76 54 32</t></is></c>')
+    expect(feuille).toContain('<c r="E4" t="inlineStr" s="1"><is><t xml:space="preserve">0612345678</t></is></c>')
+    // Code postal en texte aussi (un 0 initial ne doit pas disparaître), puis la ville.
+    expect(feuille).toContain('<c r="G2" t="inlineStr" s="1"><is><t xml:space="preserve">29600</t></is></c>')
+    expect(feuille).toContain('<c r="H2" t="inlineStr" s="1"><is><t xml:space="preserve">Morlaix</t></is></c>')
+    expect(feuille).toContain('<autoFilter ref="A1:J4"/>')
     // Jamais de nombre, jamais de formule.
     expect(feuille).not.toContain('<f>')
     expect(feuille).not.toMatch(/<c [^>]*t="n"/)
@@ -139,7 +174,7 @@ test.describe('utils/xlsxMinimal — classeur Excel', () => {
 
   test('formules neutralisées (texte explicite + apostrophe protectrice) et XML échappé', () => {
     const lignes = [
-      ['d', 'p', '=cmd|calc', '+1', '@SUM(1)', '-1', 'x', '<script>alert("a")</script> & "q"', 'ligne1\r\nligne2\u0007fin'],
+      ['d', 'p', '=cmd|calc', '+1', '@SUM(1)', '-1', '01000', 'Bourg', '<script>alert("a")</script> & "q"', 'ligne1\r\nligne2\u0007fin'],
     ]
     const fichiers = lireZip(construireXlsx(COLONNES_INSCRITS, lignes))
     const feuille = fichiers['xl/worksheets/sheet1.xml']
@@ -158,6 +193,6 @@ test.describe('utils/xlsxMinimal — classeur Excel', () => {
 
   test('feuille vide : en-têtes seuls, filtre cohérent', () => {
     const feuille = lireZip(construireXlsx(COLONNES_INSCRITS, []))['xl/worksheets/sheet1.xml']
-    expect(feuille).toContain('<autoFilter ref="A1:I1"/>')
+    expect(feuille).toContain('<autoFilter ref="A1:J1"/>')
   })
 })

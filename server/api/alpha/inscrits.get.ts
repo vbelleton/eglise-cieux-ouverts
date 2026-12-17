@@ -9,9 +9,9 @@ import { requireAlphaAccess } from '../../utils/firebase-admin'
 // admin/editor.
 //
 // Liste blanche de champs : ni ip, ni userAgent, ni language, ni newsletter, ni
-// source, ni statut, ni ville ni identifiant. Un champ ajouté plus tard à la
+// source, ni statut ni identifiant (code postal et ville : ceux saisis dans l'inscription). Un champ ajouté plus tard à la
 // collection `contacts` ne sort donc jamais d'ici sans décision explicite.
-const CHAMPS = ['parcours', 'prenom', 'nom', 'email', 'telephone', 'adresse', 'allergies', 'message'] as const
+const CHAMPS = ['parcours', 'prenom', 'nom', 'email', 'telephone', 'adresse', 'codePostal', 'ville', 'allergies', 'message'] as const
 
 function texte(valeur: unknown): string {
   return typeof valeur === 'string' ? valeur : ''

@@ -53,7 +53,7 @@ et refuse celui-ci en cas d'occurrence bloquante.
 
 ## Contrôle d'accès
 
-Trois rôles, stockés dans Firestore `settings/admins`, vérifiés côté serveur
+Quatre rôles, stockés dans Firestore `settings/admins`, vérifiés côté serveur
 par `server/utils/firebase-admin.ts` :
 
 | Rôle | Accès |
@@ -61,8 +61,28 @@ par `server/utils/firebase-admin.ts` :
 | `admin` | tout, y compris la gestion des comptes (`requireSuperAdmin`) |
 | `editor` | édition du contenu du site (`requireAdmin`) |
 | `planning` | tableau des tâches uniquement (`requireTaskAccess`) |
+| `alpha` | lecture seule des inscrits au Parcours Alpha (page `/inscrits-alpha`, `GET /api/alpha/inscrits`, `requireAlphaAccess`) — **aucun** accès à l'administration |
 
 Points à ne pas défaire :
+
+- **`alpha` n'ouvre rien d'autre que ses inscrits.** Il est absent de
+  `SITE_EDITOR_ROLES` (`requireAdmin`) et de `ROLES_ESPACE_ADMIN`, la liste
+  explicite qui commande `requireTaskAccess`, `callerIsAdmin` / `isUserAdmin`
+  (champs réservés de `/api/settings` et `/api/health`), `/api/admin/check`
+  (`isAdmin`) et `GET /api/admin/users`. Un nouveau rôle à accès restreint ne
+  doit jamais être ajouté à cette liste ; ne jamais tester `role !== null` pour
+  décider d'un accès. `tests/unit/roles-acces.spec.ts` exerce chaque garde pour
+  chaque rôle et vérifie que toute route d'écriture appelle un `require*`.
+- **`/api/alpha/inscrits` renvoie une liste blanche de champs** (date, parcours,
+  prénom, nom, e-mail, téléphone, adresse, allergies, message) — jamais `ip`,
+  `userAgent`, `language`, `newsletter`, `source` ni statut — en
+  `Cache-Control: no-store`, et exige une adresse e-mail **vérifiée**. La page
+  est en `noindex` (meta et `x-robots-tag`) et jamais mise en cache par le
+  service worker.
+- **Retour en arrière : retirer d'abord les comptes `alpha`.** Une version du
+  code antérieure à ce rôle ramène tout rôle inconnu à `editor`
+  (`normalizeAdminUsers`) : annuler le déploiement en laissant un compte `alpha`
+  dans 👥 Admins lui donnerait l'édition du site.
 
 - **Le jeton est vérifié par Google**, pas décodé localement
   (`verifyFirebaseToken` appelle Identity Toolkit). Un simple décodage du

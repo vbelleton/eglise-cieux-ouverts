@@ -208,22 +208,37 @@ export async function listFirestoreCollection(
   accessToken: string,
   collection: string
 ): Promise<any[]> {
-  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collection}`
+  const base = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collection}`
+  const documents: any[] = []
+  let pageToken = ''
 
-  const response = await fetchWithTimeout(url, {
-    headers: {
-      authorization: `Bearer ${accessToken}`,
-    },
-  })
+  // Firestore pagine : sans `pageSize`, une réponse ne contient qu'une page (20
+  // documents par défaut), et `nextPageToken` désigne la suite. Lire une seule
+  // page tronquait silencieusement toute collection plus longue (messages de
+  // contact, inscrits Alpha comptés pour les places restantes). Plafond de
+  // pages par prudence : jamais de boucle sans fin sur une réponse anormale.
+  for (let page = 0; page < 50; page++) {
+    const query = new URLSearchParams({ pageSize: '300' })
+    if (pageToken) query.set('pageToken', pageToken)
 
-  if (!response.ok) {
-    if (response.status === 404) return []
-    const text = await response.text()
-    throw new Error(`Firestore list error: ${text}`)
+    const response = await fetchWithTimeout(`${base}?${query}`, {
+      headers: {
+        authorization: `Bearer ${accessToken}`,
+      },
+    })
+
+    if (!response.ok) {
+      if (response.status === 404) return documents
+      const text = await response.text()
+      throw new Error(`Firestore list error: ${text}`)
+    }
+
+    const data = await response.json()
+    documents.push(...(data.documents || []))
+    pageToken = data.nextPageToken || ''
+    if (!pageToken) break
   }
-
-  const data = await response.json()
-  return data.documents || []
+  return documents
 }
 
 export function encodeFirestoreValue(value: any): any {

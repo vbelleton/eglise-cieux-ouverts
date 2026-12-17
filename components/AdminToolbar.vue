@@ -777,6 +777,7 @@
                             <select v-model="newAdminRole" class="admin-mgr-role-select">
                                 <option value="editor">Éditeur</option>
                                 <option value="planning">Planning (tâches seulement)</option>
+                                <option value="alpha">Alpha (lecture seule)</option>
                                 <option value="admin">Admin</option>
                             </select>
                             <button
@@ -788,7 +789,7 @@
                             </button>
                         </div>
                         <p class="admin-mgr-hint">
-                            Admin : accès complet, y compris la gestion des comptes. Éditeur : peut éditer le contenu du site mais pas gérer les admins. Planning : accède uniquement au tableau des tâches, sans pouvoir modifier le site.
+                            Admin : accès complet, y compris la gestion des comptes. Éditeur : peut éditer le contenu du site mais pas gérer les admins. Planning : accède uniquement au tableau des tâches, sans pouvoir modifier le site. Alpha (lecture seule) : ne voit que la liste des inscrits au Parcours Alpha sur la page /inscrits-alpha (adresse Google exacte de la personne), sans accès à l'administration.
                         </p>
                     </div>
                     <div class="admin-mgr-section">
@@ -821,9 +822,10 @@
                                         >
                                             <option value="editor">Éditeur</option>
                                             <option value="planning">Planning (tâches seulement)</option>
+                                            <option value="alpha">Alpha (lecture seule)</option>
                                             <option value="admin">Admin</option>
                                         </select>
-                                        <span v-else class="admin-mgr-role-badge" :class="`role-${u.role}`">{{ u.role === 'admin' ? 'Admin' : u.role === 'planning' ? 'Planning' : 'Éditeur' }}</span>
+                                        <span v-else class="admin-mgr-role-badge" :class="`role-${u.role}`">{{ u.role === 'admin' ? 'Admin' : u.role === 'planning' ? 'Planning' : u.role === 'alpha' ? 'Alpha (lecture seule)' : 'Éditeur' }}</span>
                                     </td>
                                     <td v-if="currentUserRole === 'admin'">
                                         <button
@@ -3294,6 +3296,10 @@ async function saveChanges() {
 .admin-mgr-role-badge.role-editor {
     color: #6b7280;
     background: #f3f4f6;
+}
+.admin-mgr-role-badge.role-alpha {
+    color: #b45309;
+    background: #fffbeb;
 }
 .admin-mgr-table {
     width: 100%;

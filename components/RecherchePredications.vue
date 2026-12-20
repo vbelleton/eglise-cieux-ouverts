@@ -81,8 +81,11 @@
           </template>
         </p>
         <p v-if="requete.trim() && parolesEtat === 'chargement'" class="rp-paroles-info">Recherche aussi dans les paroles des prédications…</p>
-        <p v-else-if="requete.trim() && parolesEtat === 'ok' && parolesIndex.size" class="rp-paroles-info">
-          Recherche aussi dans ce qui est dit, sur {{ parolesIndex.size }} vidéo{{ parolesIndex.size > 1 ? 's' : '' }}.
+        <!-- « sur N des M vidéos » : tant que les sous-titres ne sont pas tous
+             récupérés (⚙ Config), une vidéo absente peut simplement ne pas
+             être encore traitée. -->
+        <p v-else-if="requete.trim() && parolesEtat === 'ok' && videosAvecParoles" class="rp-paroles-info">
+          Recherche aussi dans ce qui est dit, sur {{ videosAvecParoles }}<template v-if="videosAvecParoles < videos.length"> des {{ videos.length }}</template> vidéo{{ videosAvecParoles > 1 ? 's' : '' }}.
         </p>
         <p v-if="liste && !liste.complete" class="rp-avertissement">
           Seules les 15 dernières vidéos de la chaîne sont consultables ici pour le moment.
@@ -113,7 +116,8 @@
                   @click="basculerMoments(r.video.id)"
                 >
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /></svg>
-                  <span>Dit <strong>{{ r.moments.length }}</strong> fois dans la vidéo</span>
+                  <span v-if="r.moments[0].approche">Ces mots dits ensemble <strong>{{ r.moments.length }}</strong> fois</span>
+                  <span v-else>Dit <strong>{{ r.moments.length }}</strong> fois dans la vidéo</span>
                   <svg class="rp-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
                 </button>
                 <ol v-if="momentsOuverts.has(r.video.id)" :id="`rp-moments-${r.video.id}`" class="rp-moments-liste">
@@ -234,6 +238,8 @@ async function chargerParoles() {
 watch([requete, etat], () => {
   if (etat.value === 'ok' && requete.value.trim()) chargerParoles()
 }, { immediate: true })
+
+const videosAvecParoles = computed(() => videos.value.filter((v) => parolesIndex.value.has(v.id)).length)
 
 const resultats = computed(() => rechercherAvecParoles(videos.value, requete.value, {
   annee: annee.value,

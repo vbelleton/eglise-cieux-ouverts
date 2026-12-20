@@ -45,6 +45,26 @@ test.describe('Recherche dans les paroles', () => {
     expect(chercherDansParoles(index.get('v1'), 'fo')).toEqual([])
   })
 
+  test('repli « mots proches » quand l\'expression exacte n\'est jamais dite', () => {
+    const idx = indexerParoles(
+      ligneParoles('z1', [[30, 'Le mot grec Zoé,'], [34, 'c\'est la vie de Dieu.'], [300, 'Une vie bien remplie.']])
+      + ligneParoles('z2', [[5, 'La vie zoé, la vie de Dieu']])
+      + ligneParoles('z3', [[5, 'Zoé est venue.'], [60, 'Puis nous avons chanté, prié, écouté le message et partagé un repas tous ensemble'], [400, 'Toute la vie.']]),
+    )
+    // Expression exacte : pas de repli.
+    expect(chercherDansParoles(idx.get('z2'), 'vie Zoé')).toEqual([{ t: 5, extrait: 'La vie zoé, la vie de Dieu' }])
+    // Mots à quelques mots d'écart, ordre inversé, sur deux passages.
+    const proches = chercherDansParoles(idx.get('z1'), 'la vie zoé')
+    expect(proches).toEqual([{ t: 30, extrait: 'Le mot grec Zoé, c\'est la vie de Dieu.', approche: true }])
+    // Trop éloignés : rien.
+    expect(chercherDansParoles(idx.get('z3'), 'vie zoe')).toEqual([])
+    // Un seul mot : jamais de repli (mots entiers).
+    expect(chercherDansParoles(idx.get('z1'), 'zo')).toEqual([])
+    // Classement : expression exacte avant mots proches.
+    const videos = ['z1', 'z2', 'z3'].map((id) => ({ id, titre: 'Message', description: '', date: '2026-01-01' }))
+    expect(rechercherAvecParoles(videos, 'vie zoé', { paroles: idx }).map(r => r.video.id)).toEqual(['z2', 'z1'])
+  })
+
   test('résultats : titres d\'abord, puis vidéos trouvées par les paroles', () => {
     const videos = [
       { id: 'v1', titre: 'La foi', description: '', date: '2026-01-01' },

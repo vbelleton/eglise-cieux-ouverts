@@ -94,6 +94,8 @@ export function useConfiguration({ getFirebaseToken, showToast, confirmer, siteS
         const etat = await appelYoutube('indexer', 'POST')
         etatYoutube.value = etat
         if (!etat.restantes || etat.pauseQuota || etat.derniereErreur || !etat.connecte) break
+        // Cloudflare KV : au plus une écriture par seconde sur une même clé.
+        await new Promise((r) => setTimeout(r, 1500))
       }
     } catch (e) {
       etatYoutube.value = { ...(etatYoutube.value || {}), derniereErreur: e.message || String(e) }

@@ -218,11 +218,16 @@ export async function indexer(event: any, max: number): Promise<Avancement> {
   let derniereErreur: string | undefined
 
   if (jeton && max > 0 && !(etat.pauseQuota && etat.pauseQuota > Date.now())) {
+    // Paroles et état écrits UNE fois par appel, après les téléchargements :
+    // Cloudflare KV refuse plus d'une écriture par seconde sur une même clé
+    // (429 Too Many Requests), ce qui arrivait en écrivant après chaque vidéo.
+    let lignes = ''
+    const traitees: Record<string, { ok: boolean, date: number }> = {}
     for (const id of aTraiter(etat, ids).slice(0, max)) {
       try {
         const passages = await telechargerParoles(jeton, id)
-        if (passages && passages.length) await ajouterParoles(event, ligneParoles(id, passages))
-        etat.videos[id] = { ok: Boolean(passages && passages.length), date: Date.now() }
+        if (passages && passages.length) lignes += ligneParoles(id, passages)
+        traitees[id] = { ok: Boolean(passages && passages.length), date: Date.now() }
       } catch (err: any) {
         if (err instanceof QuotaEpuise) {
           etat.pauseQuota = Date.now() + PAUSE_QUOTA_MS
@@ -231,7 +236,16 @@ export async function indexer(event: any, max: number): Promise<Avancement> {
         break
       }
     }
-    await ecrireJson(event, CLE_ETAT, etat)
+    try {
+      // Une vidéo n'est notée traitée que si ses paroles sont bien rangées.
+      if (lignes) await ajouterParoles(event, lignes)
+      Object.assign(etat.videos, traitees)
+      await ecrireJson(event, CLE_ETAT, etat)
+    } catch (err: any) {
+      derniereErreur = /429/.test(String(err?.message || err))
+        ? 'Stockage Cloudflare momentanément saturé (trop d\'écritures rapprochées) : réessayez dans une minute.'
+        : `Enregistrement impossible : ${String(err?.message || err).slice(0, 250)}`
+    }
   }
 
   const valeurs = Object.entries(etat.videos).filter(([id]) => ids.includes(id))

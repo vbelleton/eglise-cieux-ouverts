@@ -120,12 +120,57 @@ function passageA(debuts, position) {
   return bas
 }
 
+// Mots d'écart au plus entre le premier et le dernier mot recherché pour la
+// recherche « mots proches » (repli quand l'expression exacte n'est pas dite).
+const FENETRE_MOTS = 15
+
+function motsIndexes(entree) {
+  // Découpage en mots, calculé une fois par vidéo : position de chaque mot
+  // dans le texte normalisé.
+  if (!entree.mots) {
+    const mots = []
+    const re = /[a-z0-9]+/g
+    let m
+    while ((m = re.exec(entree.texte))) mots.push({ mot: m[0], pos: m.index })
+    entree.mots = mots
+  }
+  return entree.mots
+}
+
+function chercherMotsProches(entree, mots) {
+  const cherches = [...new Set(mots)]
+  const liste = motsIndexes(entree)
+  const moments = []
+  for (let i = 0; i < liste.length; i++) {
+    if (!cherches.includes(liste[i].mot)) continue
+    const vus = new Set()
+    let fin = -1
+    for (let k = i; k < Math.min(liste.length, i + FENETRE_MOTS); k++) {
+      if (cherches.includes(liste[k].mot)) vus.add(liste[k].mot)
+      if (vus.size === cherches.length) { fin = k; break }
+    }
+    if (fin === -1) continue
+    const n = passageA(entree.debuts, liste[i].pos)
+    const dernier = passageA(entree.debuts, liste[fin].pos)
+    // Les mots peuvent tomber sur deux passages : l'extrait les montre tous.
+    const extrait = entree.passages.slice(n, dernier + 1).map((p) => p[1]).join(' ')
+    moments.push({ t: entree.passages[n][0], extrait, approche: true })
+    i = fin
+  }
+  return moments
+}
+
 /**
  * Moments où l'expression recherchée est dite (mots entiers, dans l'ordre,
  * sans accents ni casse). Un passage n'est compté qu'une fois par occurrence.
+ * Si l'expression exacte n'est jamais dite et qu'elle compte plusieurs mots,
+ * repli sur les moments où tous ces mots sont dits à quelques mots d'écart,
+ * dans n'importe quel ordre (« vie zoé » trouve « Zoé, c'est la vie de
+ * Dieu ») — marqués `approche`.
  */
 export function chercherDansParoles(entree, requete) {
-  const expression = motsDe(requete).join(' ')
+  const mots = motsDe(requete)
+  const expression = mots.join(' ')
   if (!entree || !expression) return []
   const cible = ` ${expression} `
   const moments = []
@@ -136,13 +181,21 @@ export function chercherDansParoles(entree, requete) {
     moments.push({ t, extrait: texte })
     i = entree.texte.indexOf(cible, i + cible.length - 1)
   }
+  if (!moments.length && new Set(mots).size > 1) return chercherMotsProches(entree, mots)
   return moments
+}
+
+// 1 si la vidéo n'est trouvée que par des mots proches (moins sûr que
+// l'expression exacte), 0 sinon.
+function approche(r) {
+  return r.moments.length && r.moments[0].approche ? 1 : 0
 }
 
 /**
  * Titres/descriptions ET paroles : une vidéo trouvée par l'un ou l'autre.
- * Celles dont le titre correspond d'abord, puis par nombre d'occurrences
- * dans les paroles, puis de la plus récente à la plus ancienne.
+ * Celles dont le titre correspond d'abord, puis celles où
+ * l'expression exacte est dite (avant les mots proches), par nombre
+ * d'occurrences, puis de la plus récente à la plus ancienne.
  */
 export function rechercherAvecParoles(videos, requete, { annee = '', paroles = null } = {}) {
   const parTitre = rechercherVideos(videos, requete, { annee })
@@ -159,6 +212,7 @@ export function rechercherAvecParoles(videos, requete, { annee = '', paroles = n
     resultats.sort((a, b) =>
       (a.rang === Infinity) - (b.rang === Infinity)
       || (a.rang !== Infinity ? a.rang - b.rang : 0)
+      || approche(a) - approche(b)
       || b.moments.length - a.moments.length
       || String(b.video.date || '').localeCompare(String(a.video.date || '')))
   }

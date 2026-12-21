@@ -213,9 +213,24 @@ export async function indexer(event: any, max: number): Promise<Avancement> {
   const { configure } = configOAuth()
   const jeton = await jetonAcces(event)
   const base = { configure, connecte: Boolean(jeton) }
-  const liste = await videosEnCache(async () => jeton)
-  const ids = liste.videos.map((v) => v.id)
   let derniereErreur: string | undefined
+  let ids: string[]
+  try {
+    ids = (await videosEnCache(async () => jeton, event)).videos.map((v) => v.id)
+  } catch (err: any) {
+    // Liste des vidéos indisponible : on donne quand même l'état connu, avec
+    // la vraie cause (et non « à régler dans Cloudflare », trompeur).
+    const connues = Object.values(etat.videos)
+    return {
+      ...base,
+      traitees: connues.length,
+      avecParoles: connues.filter((e) => e.ok).length,
+      restantes: 0,
+      pauseQuota: etat.pauseQuota && etat.pauseQuota > Date.now() ? etat.pauseQuota : null,
+      derniereErreur: 'Liste des vidéos YouTube indisponible pour le moment (souvent le quota YouTube du jour, '
+        + `partagé avec la récupération des sous-titres, qui repart vers 9 h) : ${String(err?.message || err).slice(0, 200)}`,
+    }
+  }
 
   if (jeton && max > 0 && !(etat.pauseQuota && etat.pauseQuota > Date.now())) {
     // Paroles et état écrits UNE fois par appel, après les téléchargements :

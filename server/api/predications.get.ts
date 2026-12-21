@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
   }
   try {
     // Chaîne connectée : liste complète même sans clé API.
-    const liste = await videosEnCache(() => jetonAcces(event).catch(() => null))
+    const liste = await videosEnCache(() => jetonAcces(event).catch(() => null), event)
     setHeader(event, 'cache-control', 'public, max-age=600')
     // Récupère au passage les sous-titres d'une vidéo pas encore traitée.
     indexerEnArrierePlan(event)

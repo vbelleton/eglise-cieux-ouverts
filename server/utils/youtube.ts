@@ -1,4 +1,5 @@
 import { fetchWithTimeout } from './http'
+import { getMediaStore } from './media-store'
 
 /**
  * Liste des vidéos de la chaîne YouTube de l'église, pour la page cachée
@@ -150,18 +151,56 @@ export function idChaineConfigure(): string {
   return ID_CHAINE.test(idEnv) ? idEnv : ID_CHAINE_PAR_DEFAUT
 }
 
+// Dernière liste complète obtenue par l'API, rangée dans le KV `IMAGES` :
+// quand l'API ne répond plus (quota du jour épuisé par la récupération des
+// sous-titres, qui partage le même quota) et que le flux RSS est refusé aux
+// serveurs Cloudflare (503), on ressert cette liste au lieu d'une erreur.
+export const CLE_LISTE = 'youtube/videos.json'
+
+const encodeur = new TextEncoder()
+const decodeur = new TextDecoder()
+
+async function lireListeSauvee(event: any): Promise<Video[] | null> {
+  if (!event) return null
+  try {
+    const f = await getMediaStore(event).get(CLE_LISTE)
+    if (!f) return null
+    const videos = JSON.parse(decodeur.decode(f.body))?.videos
+    return Array.isArray(videos) && videos.length ? videos : null
+  } catch {
+    return null
+  }
+}
+
+async function sauverListe(event: any, videos: Video[]) {
+  if (!event) return
+  try {
+    // N'écrit que si la liste a changé : le KV gratuit limite les écritures
+    // (1 000 par jour, une par seconde sur une même clé).
+    const avant = await lireListeSauvee(event)
+    const empreinte = (l: Video[]) => l.map((v) => `${v.id}|${v.titre}|${v.description.length}`).join('\n')
+    if (avant && empreinte(avant) === empreinte(videos)) return
+    const corps = encodeur.encode(JSON.stringify({ date: new Date().toISOString(), videos }))
+    await getMediaStore(event).put(CLE_LISTE, corps.buffer as ArrayBuffer, 'application/json')
+  } catch (err) {
+    console.error('[predications] liste non sauvegardée :', err)
+  }
+}
+
 /**
  * `jetonOAuth` : renvoie le jeton d'accès de la chaîne connectée (ou null).
- * Il donne la liste complète même sans clé API.
+ * Il donne la liste complète même sans clé API. `event` (facultatif) donne
+ * accès au KV pour la liste de secours.
  */
-export async function chargerVideos(jetonOAuth?: () => Promise<string | null>): Promise<ListeVideos> {
+export async function chargerVideos(jetonOAuth?: () => Promise<string | null>, event?: any): Promise<ListeVideos & { secours?: boolean }> {
   const cle = (process.env.NUXT_YOUTUBE_API_KEY || '').trim()
   const idChaine = idChaineConfigure()
 
   let videos: Video[] | null = null
   let source: ListeVideos['source'] = 'rss'
   // Clé API d'abord, puis jeton de la chaîne connectée (demandé seulement si
-  // besoin : chaque jeton coûte un aller-retour vers Google), puis flux RSS.
+  // besoin : chaque jeton coûte un aller-retour vers Google), puis liste de
+  // secours, puis flux RSS.
   const essais: Array<() => Promise<AccesApi | null>> = [
     async () => (cle ? { cle } : null),
     async () => {
@@ -177,11 +216,17 @@ export async function chargerVideos(jetonOAuth?: () => Promise<string | null>): 
       source = 'api'
       break
     } catch (err) {
-      // Accès mal configuré : on essaie le suivant, puis le flux RSS.
+      // Accès mal configuré ou quota épuisé : on essaie le suivant.
       console.error('[predications] API YouTube en échec :', err)
     }
   }
-  if (!videos) videos = await viaRss(idChaine)
+  if (videos) {
+    await sauverListe(event, videos)
+  } else {
+    const sauvee = await lireListeSauvee(event)
+    if (sauvee) return { videos: sauvee, source: 'api', complete: true, secours: true }
+    videos = await viaRss(idChaine)
+  }
   videos.sort((a, b) => (b.date || '').localeCompare(a.date || ''))
   return { videos, source, complete: source === 'api' }
 }
@@ -191,18 +236,20 @@ export async function chargerVideos(jetonOAuth?: () => Promise<string | null>): 
 // promesse née dans une autre requête peut rester suspendue indéfiniment si
 // celle-ci est annulée entre-temps (le visiteur a fermé l'onglet) — la page
 // restait alors bloquée sur « Chargement des vidéos… ». Un échec n'est pas
-// mémorisé.
+// mémorisé ; la liste de secours ne l'est que 5 min, pour revenir vite à
+// l'API quand elle répond de nouveau.
 const DUREE_CACHE_MS = 30 * 60 * 1000
+const DUREE_CACHE_SECOURS_MS = 5 * 60 * 1000
 let enCache: { liste: ListeVideos, expire: number } | null = null
 
-export async function videosEnCache(jetonOAuth?: () => Promise<string | null>): Promise<ListeVideos> {
+export async function videosEnCache(jetonOAuth?: () => Promise<string | null>, event?: any): Promise<ListeVideos> {
   if (process.env.PW_TEST === '1' || process.env.NODE_ENV === 'test') {
     // Tests : jamais d'appel à YouTube.
     const { VIDEOS_TEST } = await import('./youtube-mock.js')
     return { videos: VIDEOS_TEST, source: 'api', complete: true }
   }
   if (enCache && enCache.expire > Date.now()) return enCache.liste
-  const liste = await chargerVideos(jetonOAuth)
-  enCache = { liste, expire: Date.now() + DUREE_CACHE_MS }
+  const { secours, ...liste } = await chargerVideos(jetonOAuth, event)
+  enCache = { liste, expire: Date.now() + (secours ? DUREE_CACHE_SECOURS_MS : DUREE_CACHE_MS) }
   return liste
 }

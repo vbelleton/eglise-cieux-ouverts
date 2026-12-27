@@ -22,6 +22,11 @@ test.describe('Recherche cachée des prédications', () => {
       await route.fulfill({ response: reponse, json: { ...liste, videos: [...liste.videos, ...VIDEOS_EN_PLUS] } })
     })
   })
+  // Un appel encore en cours quand le test se termine (2ᵉ lecture lancée
+  // pendant la redirection de /predications) ne doit pas le faire échouer.
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+  })
 
   test('absente de /messages sans le paramètre, non indexée avec', async ({ page }) => {
     await page.goto('/messages')

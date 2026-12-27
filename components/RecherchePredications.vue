@@ -15,7 +15,7 @@
           ref="champ"
           v-model="requete"
           type="search"
-          placeholder="Thème, livre, prédicateur…"
+          placeholder="Un mot, un titre, un verset…"
           autocomplete="off"
           enterkeyhint="search"
         />
@@ -24,16 +24,86 @@
         </button>
       </form>
 
-      <div v-if="etat === 'ok' && annees.length > 1" class="rp-annees" role="group" aria-label="Filtrer par année">
-        <button type="button" class="rp-puce" :aria-pressed="!annee" @click="annee = ''">Toutes</button>
+      <!-- Filtres : tous s'additionnent (une vidéo doit remplir chaque
+           critère). Sur téléphone, repliés derrière « Filtres ». -->
+      <div v-if="etat === 'ok'" class="rp-filtres-zone">
         <button
-          v-for="a in annees"
-          :key="a"
           type="button"
-          class="rp-puce"
-          :aria-pressed="annee === a"
-          @click="annee = annee === a ? '' : a"
-        >{{ a }}</button>
+          class="rp-filtres-ouvrir"
+          :aria-expanded="filtresOuverts"
+          aria-controls="rp-filtres"
+          @click="filtresOuverts = !filtresOuverts"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+          Filtres<span v-if="nbFiltres" class="rp-pastille">{{ nbFiltres }}</span>
+          <svg class="rp-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </button>
+
+        <div id="rp-filtres" class="rp-filtres" :class="{ 'rp-filtres-ouverts': filtresOuverts }">
+          <p class="rp-aide">Tout se cumule : la recherche et chaque filtre s'ajoutent les uns aux autres. Entre parenthèses, le nombre de vidéos qu'il restera.</p>
+          <div class="rp-selects">
+            <label v-if="opts.orateurs.length" class="rp-champ">
+              <span>Prédicateur</span>
+              <select v-model="filtres.orateur">
+                <option value="">Tous</option>
+                <option v-for="o in opts.orateurs" :key="o.id" :value="o.id" :disabled="!o.nombre && filtres.orateur !== o.id">{{ o.nom }} ({{ o.nombre }})</option>
+              </select>
+            </label>
+            <label v-if="opts.livres.length" class="rp-champ">
+              <span>Livre de la Bible</span>
+              <select v-model="filtres.livre">
+                <option value="">Tous</option>
+                <option v-for="o in opts.livres" :key="o.id" :value="o.id" :disabled="!o.nombre && filtres.livre !== o.id">{{ o.nom }} ({{ o.nombre }})</option>
+              </select>
+            </label>
+            <label v-if="opts.series.length" class="rp-champ rp-champ-large">
+              <span>Série de messages</span>
+              <select v-model="filtres.serie">
+                <option value="">Toutes</option>
+                <option v-for="o in opts.series" :key="o.id" :value="o.id" :disabled="!o.nombre && filtres.serie !== o.id">{{ o.nom }} ({{ o.nombre }})</option>
+              </select>
+            </label>
+            <label v-if="opts.annees.length > 1" class="rp-champ">
+              <span>Année</span>
+              <select v-model="filtres.annee">
+                <option value="">Toutes</option>
+                <option v-for="o in opts.annees" :key="o.id" :value="o.id" :disabled="!o.nombre && filtres.annee !== o.id">{{ o.nom }} ({{ o.nombre }})</option>
+              </select>
+            </label>
+            <label class="rp-champ">
+              <span>Ordre</span>
+              <select v-model="tri">
+                <option value="">{{ libelleTriAuto }}</option>
+                <option v-if="requete.trim() || filtres.serie || tri === 'recent'" value="recent">Plus récentes</option>
+                <option value="ancien">Plus anciennes</option>
+              </select>
+            </label>
+          </div>
+
+          <div v-if="themesProposes.length" class="rp-themes" role="group" aria-labelledby="rp-themes-titre">
+            <p id="rp-themes-titre" class="rp-themes-titre">Thèmes <span>(cochez-en plusieurs pour les cumuler)</span></p>
+            <div class="rp-themes-liste">
+              <!-- Seuls les thèmes qui donnent encore des vidéos sont proposés. -->
+              <button
+                v-for="t in themesProposes"
+                :key="t.id"
+                type="button"
+                class="rp-puce"
+                :aria-pressed="filtres.themes.includes(t.id)"
+                @click="basculerTheme(t.id)"
+              >{{ t.nom }} <span class="rp-puce-nombre">{{ t.nombre }}</span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ce qui est actuellement appliqué, retirable un par un. -->
+        <div v-if="criteres.length" class="rp-actifs" aria-label="Critères appliqués">
+          <button v-for="c in criteres" :key="c.cle" type="button" class="rp-actif" :aria-label="`Retirer ${c.texte}`" @click="c.retirer()">
+            {{ c.texte }}
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+          <button v-if="criteres.length > 1" type="button" class="rp-tout-effacer" @click="toutEffacer">Tout effacer</button>
+        </div>
       </div>
     </div>
 
@@ -72,9 +142,8 @@
       <template v-else>
         <p class="rp-statut">
           <template v-if="filtreActif">
-            <strong>{{ resultats.length }}</strong> résultat{{ resultats.length > 1 ? 's' : '' }}
-            <template v-if="requete.trim()"> pour « {{ requete.trim() }} »</template>
-            <template v-if="annee"> en {{ annee }}</template>
+            <strong>{{ resultats.length }}</strong> vidéo{{ resultats.length > 1 ? 's' : '' }} sur {{ videos.length }}
+            {{ resultats.length > 1 ? 'correspondent' : 'correspond' }}<template v-if="criteres.length > 1"> à tous vos critères</template>
           </template>
           <template v-else>
             <strong>{{ videos.length }}</strong> vidéo{{ videos.length > 1 ? 's' : '' }}, de la plus récente à la plus ancienne
@@ -101,7 +170,9 @@
                 </span>
                 <span class="rp-carte-texte">
                   <span class="rp-carte-date">{{ formaterDate(r.video.date) }}</span>
-                  <span class="rp-carte-titre"><template v-for="(m, i) in surligner(r.video.titre, requete)" :key="i"><mark v-if="m.trouve">{{ m.texte }}</mark><template v-else>{{ m.texte }}</template></template></span>
+                  <span class="rp-carte-titre"><template v-for="(m, i) in surligner(r.titreCourt, requete)" :key="i"><mark v-if="m.trouve">{{ m.texte }}</mark><template v-else>{{ m.texte }}</template></template></span>
+                  <span v-if="r.orateurs.length" class="rp-carte-orateur"><template v-for="(m, i) in surligner(r.orateurs.map((o) => o.nom).join(' et '), requete)" :key="i"><mark v-if="m.trouve">{{ m.texte }}</mark><template v-else>{{ m.texte }}</template></template></span>
+                  <span v-if="r.serie" class="rp-carte-serie">Série « {{ r.serie.nom }} » · {{ r.serie.episode }}/{{ r.serie.total }}</span>
                 </span>
               </button>
 
@@ -135,8 +206,16 @@
         </ul>
 
         <div v-else class="rp-vide">
-          <p class="rp-vide-titre">Aucune vidéo ne correspond.</p>
-          <p>Essayez un autre mot, moins de mots, ou une autre année.</p>
+          <p class="rp-vide-titre">Aucune vidéo ne remplit {{ criteres.length > 1 ? 'tous ces critères' : 'ce critère' }}.</p>
+          <template v-if="suggestions.length">
+            <p>Retirez un critère pour élargir :</p>
+            <div class="rp-suggestions">
+              <button v-for="c in suggestions" :key="c.cle" type="button" class="rp-actif" @click="c.retirer()">
+                Sans {{ c.texte }} → {{ c.reste }} vidéo{{ c.reste > 1 ? 's' : '' }}
+              </button>
+            </div>
+          </template>
+          <p v-else>Essayez un autre mot ou moins de mots.</p>
           <button type="button" class="rp-bouton rp-bouton-clair" @click="toutEffacer">Effacer la recherche</button>
         </div>
 
@@ -167,6 +246,14 @@
         <div class="rp-dialogue-texte">
           <p class="rp-carte-date">{{ formaterDate(videoOuverte.date) }}<template v-if="debutOuvert"> · lecture à partir de {{ formaterMoment(debutOuvert) }}</template></p>
           <h2>{{ videoOuverte.titre }}</h2>
+          <div v-if="infosOuverte && (infosOuverte.serie || infosOuverte.orateurs.length)" class="rp-dialogue-liens">
+            <button v-if="infosOuverte.serie" type="button" class="rp-actif" @click="voirSeulement({ serie: infosOuverte.serie.cle })">
+              Toute la série « {{ infosOuverte.serie.nom }} » ({{ infosOuverte.serie.total }} vidéos)
+            </button>
+            <button v-for="o in infosOuverte.orateurs" :key="o.cle" type="button" class="rp-actif" @click="voirSeulement({ orateur: o.cle })">
+              Toutes les vidéos de {{ o.nom }}
+            </button>
+          </div>
           <p v-if="videoOuverte.description" class="rp-description">{{ videoOuverte.description }}</p>
           <a class="rp-lien" :href="`https://www.youtube.com/watch?v=${videoOuverte.id}${debutOuvert ? `&t=${debutOuvert}s` : ''}`" target="_blank" rel="noopener">Ouvrir sur YouTube</a>
         </div>
@@ -176,8 +263,9 @@
 </template>
 
 <script setup>
-import { ref, shallowRef, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
-import { rechercherAvecParoles, anneesDisponibles, surligner, indexerParoles, formaterMoment } from '~/utils/rechercheVideos.js'
+import { ref, reactive, shallowRef, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
+import { rechercherAvecParoles, surligner, indexerParoles, formaterMoment } from '~/utils/rechercheVideos.js'
+import { preparerVideos, correspond, options, filtresDepuisQuery, nombreFiltres, THEMES } from '~/utils/filtresPredications.js'
 
 // Recherche cachée des prédications, affichée en tête de /messages quand
 // l'adresse contient `?recherche` (pages/messages.vue). Rien ne la signale
@@ -195,7 +283,12 @@ const route = useRoute()
 const router = useRouter()
 
 const requete = ref(typeof route.query.q === 'string' ? route.query.q : '')
-const annee = ref(typeof route.query.annee === 'string' ? route.query.annee : '')
+// Filtres cumulables (utils/filtresPredications.js), repris de l'adresse.
+const filtres = reactive(filtresDepuisQuery(route.query))
+const tri = ref(['recent', 'ancien'].includes(route.query.tri) ? route.query.tri : '')
+// Sur téléphone, le panneau des filtres est replié (les résultats d'abord) ;
+// les critères appliqués restent visibles en puces sous le bouton.
+const filtresOuverts = ref(false)
 const limite = ref(PAR_PAGE)
 
 const etat = ref('chargement')
@@ -218,7 +311,8 @@ async function charger() {
 onMounted(charger)
 
 const videos = computed(() => liste.value?.videos || [])
-const annees = computed(() => anneesDisponibles(videos.value))
+// Prédicateur, série, livres, thèmes et année de chaque vidéo, par id.
+const preparees = computed(() => new Map(preparerVideos(videos.value).map((p) => [p.video.id, p])))
 // Paroles (sous-titres) : chargées une seule fois, à la première recherche
 // tapée — inutile de les télécharger pour simplement parcourir la liste.
 const parolesEtat = ref('aucune')
@@ -241,10 +335,66 @@ watch([requete, etat], () => {
 
 const videosAvecParoles = computed(() => videos.value.filter((v) => parolesIndex.value.has(v.id)).length)
 
-const resultats = computed(() => rechercherAvecParoles(videos.value, requete.value, {
-  annee: annee.value,
+// 1) la recherche tapée (titres, descriptions, paroles), dans l'ordre de
+// pertinence ; 2) les filtres, qui s'additionnent ; 3) l'ordre choisi.
+const parRecherche = computed(() => rechercherAvecParoles(videos.value, requete.value, {
   paroles: parolesEtat.value === 'ok' ? parolesIndex.value : null,
-}))
+}).map((r) => ({ ...preparees.value.get(r.video.id), moments: r.moments })).filter((r) => r.video))
+
+const resultats = computed(() => {
+  const liste = parRecherche.value.filter((p) => correspond(p, filtres))
+  const parDate = (a, b) => String(a.video.date || '').localeCompare(String(b.video.date || ''))
+  if (tri.value === 'ancien' || (!tri.value && !requete.value.trim() && filtres.serie)) return liste.slice().sort(parDate)
+  if (tri.value === 'recent') return liste.slice().sort((a, b) => parDate(b, a))
+  return liste
+})
+
+const opts = computed(() => options(parRecherche.value, filtres, [...preparees.value.values()]))
+const nbFiltres = computed(() => nombreFiltres(filtres))
+const themesProposes = computed(() => opts.value.themes.filter((t) => t.nombre || filtres.themes.includes(t.id)))
+const libelleTriAuto = computed(() => {
+  if (requete.value.trim()) return 'Pertinence'
+  if (filtres.serie) return 'Épisode 1 d\'abord'
+  return 'Plus récentes'
+})
+
+function basculerTheme(id) {
+  filtres.themes = filtres.themes.includes(id) ? filtres.themes.filter((t) => t !== id) : [...filtres.themes, id]
+}
+
+// Critères appliqués, affichés en puces retirables une par une.
+// Noms tirés de TOUTES les vidéos : un critère qui ne donne plus rien avec
+// la recherche tapée garde son nom (« Jean », pas « JHN »).
+const nomsTous = computed(() => options([...preparees.value.values()], null))
+function nomDans(cle, id) {
+  return nomsTous.value[cle].find((o) => o.id === id)?.nom || id
+}
+const criteres = computed(() => {
+  const c = []
+  const q = requete.value.trim()
+  if (q) c.push({ cle: 'q', texte: `« ${q} »`, retirer: () => { requete.value = '' } })
+  if (filtres.orateur) c.push({ cle: 'orateur', texte: nomDans('orateurs', filtres.orateur), retirer: () => { filtres.orateur = '' } })
+  if (filtres.livre) c.push({ cle: 'livre', texte: `Livre : ${nomDans('livres', filtres.livre)}`, retirer: () => { filtres.livre = '' } })
+  if (filtres.serie) c.push({ cle: 'serie', texte: `Série : ${nomDans('series', filtres.serie)}`, retirer: () => { filtres.serie = '' } })
+  if (filtres.annee) c.push({ cle: 'annee', texte: filtres.annee, retirer: () => { filtres.annee = '' } })
+  for (const t of filtres.themes) {
+    c.push({ cle: `theme-${t}`, texte: THEMES.find((x) => x.id === t)?.nom || t, retirer: () => { filtres.themes = filtres.themes.filter((x) => x !== t) } })
+  }
+  return c
+})
+
+// Aucun résultat : combien de vidéos on retrouverait en retirant un seul
+// critère (hors recherche tapée, dont le calcul demanderait les paroles).
+const suggestions = computed(() => {
+  if (resultats.value.length) return []
+  const sans = (cle) => {
+    const f = { ...filtres, themes: [...filtres.themes] }
+    if (cle.startsWith('theme-')) f.themes = f.themes.filter((t) => `theme-${t}` !== cle)
+    else f[cle] = ''
+    return parRecherche.value.filter((p) => correspond(p, f)).length
+  }
+  return criteres.value.filter((c) => c.cle !== 'q').map((c) => ({ ...c, reste: sans(c.cle) })).filter((c) => c.reste > 0)
+})
 
 const momentsOuverts = ref(new Set())
 function basculerMoments(id) {
@@ -254,23 +404,26 @@ function basculerMoments(id) {
   momentsOuverts.value = s
 }
 const affiches = computed(() => resultats.value.slice(0, limite.value))
-const filtreActif = computed(() => Boolean(requete.value.trim() || annee.value))
+const filtreActif = computed(() => Boolean(requete.value.trim() || nbFiltres.value))
 
-// La recherche est gardée dans l'adresse (?recherche&q=…&annee=…) : on peut
-// partager un lien vers une recherche ou revenir en arrière sans la perdre.
+// La recherche et les filtres sont gardés dans l'adresse
+// (?recherche&q=…&orateur=…&themes=a,b…) : on peut partager un lien vers une
+// recherche ou revenir en arrière sans la perdre.
+const CLES_ADRESSE = ['q', 'annee', 'orateur', 'livre', 'serie', 'themes', 'tri']
 let minuterie = null
-watch([requete, annee], () => {
+watch([requete, () => ({ ...filtres, themes: [...filtres.themes] }), tri], () => {
   limite.value = PAR_PAGE
   clearTimeout(minuterie)
   minuterie = setTimeout(() => {
     const query = { ...route.query, recherche: null }
-    delete query.q
-    delete query.annee
+    for (const k of CLES_ADRESSE) delete query[k]
     if (requete.value.trim()) query.q = requete.value.trim()
-    if (annee.value) query.annee = annee.value
+    for (const k of ['annee', 'orateur', 'livre', 'serie']) if (filtres[k]) query[k] = filtres[k]
+    if (filtres.themes.length) query.themes = filtres.themes.join(',')
+    if (tri.value) query.tri = tri.value
     router.replace({ query })
   }, 400)
-})
+}, { deep: true })
 onUnmounted(() => clearTimeout(minuterie))
 
 const champ = ref(null)
@@ -280,7 +433,15 @@ function effacerRequete() {
 }
 function toutEffacer() {
   requete.value = ''
-  annee.value = ''
+  Object.assign(filtres, { annee: '', orateur: '', livre: '', serie: '', themes: [] })
+  tri.value = ''
+}
+// Depuis la fenêtre d'une vidéo : « toute la série », « toutes les vidéos de… ».
+function voirSeulement(f) {
+  toutEffacer()
+  Object.assign(filtres, f)
+  fermer()
+  nextTick(() => document.getElementById('rp-titre')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
 }
 function validerRecherche() {
   // Sur téléphone, « Rechercher » du clavier : on le ferme pour montrer les résultats.
@@ -296,6 +457,7 @@ function formaterDate(iso) {
 const dialogue = ref(null)
 const videoOuverte = ref(null)
 const debutOuvert = ref(0)
+const infosOuverte = computed(() => (videoOuverte.value ? preparees.value.get(videoOuverte.value.id) : null))
 async function ouvrir(v, debut = 0) {
   videoOuverte.value = v
   debutOuvert.value = Math.max(0, Math.floor(debut))
@@ -400,13 +562,211 @@ function fermer() {
   cursor: pointer;
 }
 
-.rp-annees {
-  display: flex;
-  gap: 8px;
-  justify-content: center;
-  flex-wrap: wrap;
-  max-width: 720px;
+.rp-filtres-zone {
+  max-width: 1100px;
   margin: 18px auto 0;
+  text-align: left;
+}
+
+/* Bouton « Filtres » : téléphone seulement (le panneau est toujours
+   visible sur grand écran). */
+.rp-filtres-ouvrir {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto;
+  font: inherit;
+  font-weight: 600;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--border-light);
+  background: #fff;
+  color: var(--primary-blue);
+  cursor: pointer;
+}
+
+.rp-filtres-ouvrir[aria-expanded="true"] .rp-chevron {
+  transform: rotate(180deg);
+}
+
+.rp-pastille {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--primary-pink);
+  color: #fff;
+  font-size: 0.8rem;
+  line-height: 22px;
+  text-align: center;
+}
+
+.rp-filtres {
+  background: #fff;
+  border: 1px solid var(--border-light);
+  border-radius: 16px;
+  padding: 16px 18px 14px;
+  box-shadow: 0 6px 20px rgba(6, 72, 134, 0.06);
+}
+
+.rp-aide {
+  margin: 0 0 12px;
+  font-size: 0.88rem;
+  color: var(--text-gray);
+}
+
+.rp-selects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+/* Prédicateur et série ont les libellés les plus longs. */
+@media (min-width: 901px) {
+  .rp-selects {
+    grid-template-columns: 1.4fr 1fr 1.6fr 0.8fr 0.9fr;
+  }
+}
+
+.rp-champ {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-gray);
+  min-width: 0;
+}
+
+.rp-champ select {
+  font: inherit;
+  font-size: 16px; /* évite le zoom automatique de Safari iOS */
+  font-weight: 400;
+  width: 100%;
+  padding: 9px 32px 9px 12px;
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  color: var(--text-dark);
+  background: #f7f9fc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23064886' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;
+  -webkit-appearance: none;
+  appearance: none;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.rp-champ select:focus-visible {
+  outline: 2px solid var(--primary-blue);
+  outline-offset: 1px;
+}
+
+.rp-themes {
+  margin-top: 14px;
+}
+
+.rp-themes-titre {
+  margin: 0 0 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-gray);
+}
+
+.rp-themes-titre span {
+  font-weight: 400;
+}
+
+.rp-themes-liste {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rp-puce-nombre {
+  margin-left: 2px;
+  font-size: 0.78rem;
+  opacity: 0.7;
+}
+
+.rp-puce:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.rp-actifs,
+.rp-suggestions,
+.rp-dialogue-liens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.rp-actifs {
+  justify-content: center;
+  margin-top: 14px;
+}
+
+.rp-suggestions {
+  justify-content: center;
+  margin: 4px 0 12px;
+}
+
+.rp-dialogue-liens {
+  margin: 0 0 14px;
+}
+
+.rp-actif {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 0.88rem;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 0;
+  background: #e3ecf7;
+  color: var(--primary-blue);
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.rp-actif:hover,
+.rp-actif:focus-visible {
+  background: #d2e1f3;
+}
+
+.rp-tout-effacer {
+  font: inherit;
+  font-size: 0.88rem;
+  border: 0;
+  background: none;
+  color: var(--primary-pink);
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 6px 4px;
+}
+
+.rp-carte-orateur {
+  font-size: 0.88rem;
+  color: var(--text-gray);
+}
+
+.rp-carte-serie {
+  align-self: flex-start;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f3f7fc;
+  color: var(--primary-blue);
+}
+
+.rp-carte-orateur mark {
+  background: rgba(217, 119, 119, 0.22);
+  color: inherit;
+  border-radius: 3px;
 }
 
 .rp-puce {
@@ -865,15 +1225,26 @@ function fermer() {
   .rp-entete {
     padding-top: 32px;
   }
-  .rp-annees {
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    overflow-x: auto;
-    padding-bottom: 4px;
-    scrollbar-width: none;
+  .rp-filtres-ouvrir {
+    display: flex;
+  }
+  .rp-filtres {
+    display: none;
+    margin-top: 12px;
+    padding: 14px;
+  }
+  .rp-filtres.rp-filtres-ouverts {
+    display: block;
+  }
+  .rp-selects {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .rp-champ-large {
+    grid-column: 1 / -1;
   }
   .rp-puce {
-    flex: 0 0 auto;
+    padding: 6px 12px;
   }
   .rp-grille {
     gap: 16px;
